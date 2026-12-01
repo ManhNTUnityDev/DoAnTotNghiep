@@ -9,7 +9,14 @@ namespace ChaseGame.AI.Actions
     public static class RunnerActions
     {
         public const float FleeExitMultiplier = 1.35f;
-        private static readonly float[] FleeCandidateAngles = { 0f, 40f, -40f, 80f, -80f, 120f, -120f };
+        public const float DefaultThreatMemorySeconds = 2.5f;
+        private const float CoverCommitThreatSlack = 1.5f;
+        private const float CoverPanicBreakDistance = 4.0f;
+        private const float CoverMaxDetourRatio = 3.0f;
+        private const float FleeMaxDetourRatio = 2.5f;
+        private const float PathDetourFlatSlack = 8.0f;
+        private static readonly float[] FleeCandidateAngles = { 0f, 35f, -35f, 70f, -70f, 105f, -105f, 140f, -140f };
+        private static readonly float[] FleeDistanceScales = { 1f, 0.55f };
 
         public static void ConfigureAsClone(Blackboard bb, Vector3 initialMoveDirection, float fleeAngleBias)
         {
@@ -49,15 +56,50 @@ namespace ChaseGame.AI.Actions
             }
         }
 
+        // Resolves the current threat position: prefers live line-of-sight threat, falling back
+        // to short-term memory when a real runner just broke sight behind cover so it does not
+        // immediately Wander back into the chaser's face.
+        public static bool TryGetThreatPosition(Blackboard bb, out Vector3 threatPos)
+        {
+            if (bb.NearestThreat != null)
+            {
+                threatPos = bb.NearestThreat.position;
+                bb.LastThreatPosition = threatPos;
+                if (bb.Now > 0f)
+                {
+                    bb.LastThreatSeenAt = bb.Now;
+                }
+                return true;
+            }
+
+            float memory = bb.Config != null ? bb.Config.ThreatMemorySeconds : DefaultThreatMemorySeconds;
+            if (!bb.IsClone &&
+                memory > 0f &&
+                bb.Now > 0f &&
+                bb.LastThreatSeenAt > 0f &&
+                bb.LastThreatPosition.HasValue &&
+                (bb.Now - bb.LastThreatSeenAt) <= memory)
+            {
+                threatPos = bb.LastThreatPosition.Value;
+                return true;
+            }
+
+            bb.LastThreatPosition = null;
+            bb.LastThreatSeenAt = -1f;
+            threatPos = Vector3.zero;
+            return false;
+        }
+
         // Also maintains bb.IsFleeing, the hysteresis flag that widens the radius once fleeing
         // has begun. Called more than once per tick from different conditions, which is safe only
         // because the answer cannot change inside one tick: nothing moves between those calls, so
         // every call in a tick computes the same threshold and writes the same flag.
         public static bool ThreatNear(Blackboard bb)
         {
-            if (bb.NearestThreat == null)
+            if (!TryGetThreatPosition(bb, out var threatPos))
             {
                 bb.IsFleeing = false;
+                bb.CommittedCoverPoint = null;
                 return false;
             }
 
@@ -65,9 +107,12 @@ namespace ChaseGame.AI.Actions
             float threshold = bb.IsFleeing ? baseRadius * FleeExitMultiplier : baseRadius;
 
             Vector3 a = bb.Self.transform.position;
-            Vector3 b = bb.NearestThreat.position;
-            bool near = AIActions.PlanarDistance(a, b) <= threshold;
+            bool near = AIActions.PlanarDistance(a, threatPos) <= threshold;
             bb.IsFleeing = near;
+            if (!near)
+            {
+                bb.CommittedCoverPoint = null;
+            }
             return near;
         }
 
@@ -75,22 +120,25 @@ namespace ChaseGame.AI.Actions
         {
             bb.ActiveBehaviour = BehaviourId.Flee;
 
-            // Clear any pre-flee wander destination so the runner never snaps back
+            // Clear any pre-flee wander/cover destination so the runner never snaps back
             // toward the chaser once it escapes outside the threat radius.
             bb.Destination = null;
+            bb.CommittedCoverPoint = null;
 
             Vector3 selfPos = bb.Self.transform.position;
-            Vector3 threatPos = bb.NearestThreat.position;
+            Vector3 threatPos = TryGetThreatPosition(bb, out var resolved)
+                ? resolved
+                : selfPos - bb.Self.transform.forward;
             Vector3 away = selfPos - threatPos;
             away.y = 0f;
             Vector3 dir = away.sqrMagnitude > 1e-4f ? away.normalized : bb.Self.transform.forward;
 
-            if (!bb.IsClone)
+            if (!bb.IsClone && bb.NearestThreat != null)
             {
                 if (bb.Self.IsAbilityReady(0)) bb.Self.UseAbility(0, dir); // SpeedBoost
                 if (bb.Self.IsAbilityReady(1)) bb.Self.UseAbility(1, dir); // Decoy
             }
-            else if (Mathf.Abs(bb.CloneFleeAngleBias) > 1e-3f)
+            else if (bb.IsClone && Mathf.Abs(bb.CloneFleeAngleBias) > 1e-3f)
             {
                 // Split off at an angle from the direct away vector so the clone
                 // draws the chaser along a separate path from the real runner.
@@ -104,29 +152,64 @@ namespace ChaseGame.AI.Actions
             return NodeStatus.Running;
         }
 
+        private static bool IsReachablePath(Vector3 from, Vector3 to, float maxDetourRatio, out float pathLength)
+        {
+            pathLength = AIActions.PlanarDistance(from, to);
+            var path = new NavMeshPath();
+            if (!NavMesh.CalculatePath(from, to, NavMesh.AllAreas, path) ||
+                path.status != NavMeshPathStatus.PathComplete ||
+                path.corners.Length < 2)
+            {
+                return false;
+            }
+
+            float total = 0f;
+            for (int i = 1; i < path.corners.Length; i++)
+            {
+                total += AIActions.PlanarDistance(path.corners[i - 1], path.corners[i]);
+            }
+
+            pathLength = total;
+            float planar = AIActions.PlanarDistance(from, to);
+            float maxAllowed = Mathf.Max(planar * maxDetourRatio, planar + PathDetourFlatSlack);
+            return total <= maxAllowed;
+        }
+
         public static Vector3 PickBestFleePoint(Vector3 selfPos, Vector3 threatPos, Vector3 awayDir, float fleeDist)
         {
             Vector3 bestPoint = selfPos + awayDir * fleeDist;
-            float bestScore = -1f;
+            float bestScore = float.NegativeInfinity;
             bool foundOnNavMesh = false;
 
-            foreach (float angle in FleeCandidateAngles)
+            foreach (float scale in FleeDistanceScales)
             {
-                Vector3 candidateDir = Quaternion.Euler(0f, angle, 0f) * awayDir;
-                Vector3 candidate = selfPos + candidateDir * fleeDist;
-
-                if (NavMesh.SamplePosition(candidate, out var hit, 2.5f, NavMesh.AllAreas))
+                float dist = fleeDist * scale;
+                foreach (float angle in FleeCandidateAngles)
                 {
+                    Vector3 candidateDir = Quaternion.Euler(0f, angle, 0f) * awayDir;
+                    Vector3 candidate = selfPos + candidateDir * dist;
+
+                    if (!NavMesh.SamplePosition(candidate, out var hit, 2.5f, NavMesh.AllAreas))
+                    {
+                        continue;
+                    }
+
                     float stepDist = AIActions.PlanarDistance(selfPos, hit.position);
-                    if (stepDist < 1f)
+                    if (stepDist < 1.2f)
                     {
                         continue; // Avoid picking a point right at our feet when backed against a wall
                     }
 
+                    if (!IsReachablePath(selfPos, hit.position, FleeMaxDetourRatio, out float pathLen))
+                    {
+                        continue; // Ignore points across fences or disconnected islands
+                    }
+
                     float distFromThreat = AIActions.PlanarDistance(hit.position, threatPos);
-                    // Slightly prefer straight-ahead away direction unless blocked
+                    // Prefer points further from the threat along a clean, direct path
                     float anglePenalty = Mathf.Abs(angle) * 0.015f;
-                    float score = distFromThreat - anglePenalty;
+                    float detourPenalty = Mathf.Max(0f, pathLen - stepDist) * 0.25f;
+                    float score = distFromThreat - anglePenalty - detourPenalty;
 
                     if (!foundOnNavMesh || score > bestScore)
                     {
@@ -134,6 +217,12 @@ namespace ChaseGame.AI.Actions
                         bestPoint = hit.position;
                         foundOnNavMesh = true;
                     }
+                }
+
+                // If the full-distance ring found a valid escape route, no need to settle for a short hop.
+                if (foundOnNavMesh)
+                {
+                    break;
                 }
             }
 
@@ -163,8 +252,8 @@ namespace ChaseGame.AI.Actions
         }
 
         // A reachable spot near the runner that the threat cannot see, and that is no closer to
-        // the threat than the runner already is. The nearest valid candidate wins, so the runner
-        // commits to the cheapest hiding place rather than sprinting across the map.
+        // the threat than the runner already is. Ranks by actual NavMesh path length rather than
+        // straight-line distance so candidates trapped across a fence are rejected.
         public static bool TryFindCoverPoint(
             Vector3 self, Vector3 threat, float radius, int samples, int mask, float eyeHeight,
             out Vector3 point)
@@ -180,7 +269,7 @@ namespace ChaseGame.AI.Actions
             float currentGap = AIActions.PlanarDistance(self, threat);
 
             bool found = false;
-            float bestDistance = float.MaxValue;
+            float bestPathLen = float.MaxValue;
 
             foreach (var offset in CoverCandidateOffsets(samples, radius))
             {
@@ -202,10 +291,14 @@ namespace ChaseGame.AI.Actions
                     continue; // the threat can still see it
                 }
 
-                float distance = AIActions.PlanarDistance(self, hit.position);
-                if (distance < bestDistance)
+                if (!IsReachablePath(self, hit.position, CoverMaxDetourRatio, out float pathLen))
                 {
-                    bestDistance = distance;
+                    continue; // unreachable or requires a huge detour around a fence
+                }
+
+                if (pathLen < bestPathLen)
+                {
+                    bestPathLen = pathLen;
                     point = hit.position;
                     found = true;
                 }
@@ -214,15 +307,63 @@ namespace ChaseGame.AI.Actions
             return found;
         }
 
-        // Head for a hiding place, using escape skills on the way exactly as fleeing does.
-        // Precondition: bb.NearestThreat is set. Only reachable behind a condition that already
-        // checked it, the same contract EscapeAndFlee and AimAndShoot are written to.
+        // Shared cover resolver with commitment (stickiness): keeps the runner heading for its
+        // current hiding spot while it remains shielded and reachable, instead of re-picking a
+        // different spiral sample every 0.125s and running in circles.
+        public static bool ResolveCoverPoint(Blackboard bb, out Vector3 point)
+        {
+            point = Vector3.zero;
+
+            // A decoy clone's whole job is to be seen, so it never hides.
+            if (bb.IsClone || !TryGetThreatPosition(bb, out var threatPos))
+            {
+                bb.CommittedCoverPoint = null;
+                return false;
+            }
+
+            Vector3 self = bb.Self.transform.position;
+            float eye = bb.EyeHeight > 0f ? bb.EyeHeight : 0.6f;
+            Vector3 threatEye = threatPos + Vector3.up * eye;
+            float currentGap = AIActions.PlanarDistance(self, threatPos);
+
+            if (bb.CommittedCoverPoint.HasValue)
+            {
+                Vector3 committed = bb.CommittedCoverPoint.Value;
+                bool stillShielded = !Sensor.IsSightClearPastBodies(threatEye, committed + Vector3.up * eye, bb.SightMask);
+                bool stillSafeDistance = AIActions.PlanarDistance(committed, threatPos) >= currentGap - CoverCommitThreatSlack;
+                bool threatTooCloseWhileExposed = bb.NearestThreat != null && currentGap < CoverPanicBreakDistance;
+                bool nearCommitted = AIActions.PlanarDistance(self, committed) <= 1.2f;
+                bool reachable = nearCommitted || IsReachablePath(self, committed, CoverMaxDetourRatio, out _);
+
+                if (stillShielded && stillSafeDistance && reachable && !threatTooCloseWhileExposed)
+                {
+                    point = committed;
+                    return true;
+                }
+
+                bb.CommittedCoverPoint = null;
+            }
+
+            float radius = bb.Config != null ? bb.Config.CoverSearchRadius : 10f;
+            int samples = bb.Config != null ? bb.Config.CoverSampleCount : 12;
+
+            if (TryFindCoverPoint(self, threatPos, radius, samples, bb.SightMask, bb.EyeHeight, out var found))
+            {
+                bb.CommittedCoverPoint = found;
+                point = found;
+                return true;
+            }
+
+            return false;
+        }
+
+        // Head for a hiding place, using escape skills on the way when directly spotted.
         public static NodeStatus TakeCover(Blackboard bb, Vector3 point)
         {
             bb.ActiveBehaviour = BehaviourId.Hide;
             bb.Destination = null;
 
-            if (!bb.IsClone)
+            if (!bb.IsClone && bb.NearestThreat != null)
             {
                 Vector3 away = bb.Self.transform.position - bb.NearestThreat.position;
                 away.y = 0f;

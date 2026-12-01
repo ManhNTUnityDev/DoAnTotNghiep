@@ -24,18 +24,12 @@ namespace ChaseGame.AI.Fsm
             {
                 hasPoint = false;
 
-                // A decoy clone's whole job is to be seen, so it never hides.
-                if (bb.IsClone || bb.NearestThreat == null || !RunnerActions.ThreatNear(bb))
+                if (!RunnerActions.ThreatNear(bb))
                 {
                     return false;
                 }
 
-                float radius = bb.Config != null ? bb.Config.CoverSearchRadius : 10f;
-                int samples = bb.Config != null ? bb.Config.CoverSampleCount : 12;
-
-                if (RunnerActions.TryFindCoverPoint(
-                    bb.Self.transform.position, bb.NearestThreat.position, radius, samples,
-                    bb.SightMask, bb.EyeHeight, out var found))
+                if (RunnerActions.ResolveCoverPoint(bb, out var found))
                 {
                     point = found;
                     hasPoint = true;

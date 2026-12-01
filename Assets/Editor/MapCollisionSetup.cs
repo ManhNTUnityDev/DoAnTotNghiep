@@ -19,6 +19,8 @@ namespace ChaseGame.Editor
         private const string BoundaryRootName = "MapBoundary";
         private const string InteriorBlockerRootName = "InteriorNavMeshBlockers";
         private const string NavMeshAssetPath = "Assets/NavMeshData/Game_Map_NavMesh.asset";
+        private const string LowObstacleLayerName = "LowObstacle";
+        private const float LowObstacleMaxTopY = 1.25f;
 
         // Outer fence bounds of House-Fence.001 in Map_Final-6
         private const float FenceMinX = -31.05f;
@@ -84,7 +86,9 @@ namespace ChaseGame.Editor
 
             int walkableCount = 0;
             int obstacleCount = 0;
+            int lowObstacleCount = 0;
             int passThroughCount = 0;
+            int lowObstacleLayer = LayerMask.NameToLayer(LowObstacleLayerName);
 
             foreach (MeshFilter mf in map.GetComponentsInChildren<MeshFilter>(true))
             {
@@ -138,10 +142,21 @@ namespace ChaseGame.Editor
 
                     if (isWalkable)
                     {
+                        go.layer = 0;
                         walkableCount++;
                     }
                     else
                     {
+                        if (lowObstacleLayer >= 0 && mc.bounds.max.y < LowObstacleMaxTopY)
+                        {
+                            go.layer = lowObstacleLayer;
+                            lowObstacleCount++;
+                        }
+                        else
+                        {
+                            go.layer = 0;
+                        }
+
                         obstacleCount++;
                     }
                 }
@@ -178,7 +193,7 @@ namespace ChaseGame.Editor
             AssetDatabase.SaveAssets();
 
             NavMeshTriangulation tri = NavMesh.CalculateTriangulation();
-            return $"Configured '{MapObjectName}': Walkable={walkableCount}, Obstacles={obstacleCount}, " +
+            return $"Configured '{MapObjectName}': Walkable={walkableCount}, Obstacles={obstacleCount} (LowObstacle={lowObstacleCount}), " +
                    $"PassThrough={passThroughCount}, InteriorBlockers={blockerCount}. " +
                    $"Baked NavMesh: verts={tri.vertices.Length}, tris={tri.indices.Length / 3}.";
         }

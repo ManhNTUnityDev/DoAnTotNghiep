@@ -14,6 +14,9 @@ namespace ChaseGame.AI
         [SerializeField] private LayerMask obstacleMask = ~0;
         [SerializeField] private float eyeHeight = 0.6f;
 
+        public const string LowObstacleLayerName = "LowObstacle";
+        public const float MinSightBlockerHeadroom = 0.55f;
+
         private const float StickinessSqrBias = 0.64f;
         private const float RetainRadiusMultiplier = 1.15f;
 
@@ -128,23 +131,61 @@ namespace ChaseGame.AI
 
         public float EyeHeight => eyeHeight;
 
-        public int ObstacleMask => obstacleMask.value != 0 ? obstacleMask.value : ~0;
+        public int ObstacleMask
+        {
+            get
+            {
+                int mask = obstacleMask.value != 0 ? obstacleMask.value : ~0;
+                int lowLayer = LayerMask.NameToLayer(LowObstacleLayerName);
+                if (lowLayer >= 0)
+                {
+                    mask &= ~(1 << lowLayer);
+                }
+                return mask;
+            }
+        }
 
         private bool HasLineOfSight(Vector3 from, Vector3 targetPos)
             => IsSightClear(from, targetPos + Vector3.up * eyeHeight, ObstacleMask);
 
         /// <summary>
-        /// Whether map geometry leaves the line between two eye-height points clear. Characters
-        /// and decoy lures never block sight, so only the map itself can hide anything.
-        /// Shared with the runner's cover search, which asks the same question from the
-        /// threat's point of view.
+        /// Pure height check: a waist-high fence or flower box (~0.6–1.1 m) blocks movement,
+        /// not line of sight over a ~1.7 m runner. A collider only blocks sight when its top
+        /// rises noticeably above the sight line.
         /// </summary>
+        public static bool IsTopHighEnoughToBlockSight(float colliderTopY, float fromEyeY, float toEyeY)
+        {
+            return colliderTopY > Mathf.Max(fromEyeY, toEyeY) + MinSightBlockerHeadroom;
+        }
+
+        private static bool IsSightBlocker(Collider col, Vector3 fromEye, Vector3 toEye)
+        {
+            if (col == null)
+            {
+                return false;
+            }
+
+            if (col.GetComponentInParent<Character>() != null ||
+                col.GetComponentInParent<DecoyLure>() != null ||
+                col.GetComponentInParent<Cage>() != null)
+            {
+                return false;
+            }
+
+            int lowLayer = LayerMask.NameToLayer(LowObstacleLayerName);
+            if (lowLayer >= 0 && col.gameObject.layer == lowLayer)
+            {
+                return false;
+            }
+
+            return IsTopHighEnoughToBlockSight(col.bounds.max.y, fromEye.y, toEye.y);
+        }
+
         /// <summary>
-        /// Like <see cref="IsSightClear"/>, but it keeps going past characters and decoy lures
-        /// instead of stopping at the first one. Perception can stop early — a body in the way
-        /// means the target is roughly in the open either way — but the runner's cover search
-        /// asks about a point it is standing next to, so its own collider is nearly always the
-        /// first hit, and stopping there would call every shielded candidate visible.
+        /// Whether map geometry leaves the line between two eye-height points clear. Characters,
+        /// decoy lures, transparent jail cages, and waist-high obstacles never block sight.
+        /// Always uses RaycastAll so a bystander character standing in front of a wall never
+        /// causes an early-return false positive ("seeing through walls").
         /// </summary>
         public static bool IsSightClearPastBodies(Vector3 fromEye, Vector3 toEye, int mask)
         {
@@ -172,53 +213,18 @@ namespace ChaseGame.AI
 
             foreach (var hit in hits)
             {
-                if (hit.collider.GetComponentInParent<Character>() != null ||
-                    hit.collider.GetComponentInParent<DecoyLure>() != null)
+                if (!IsSightBlocker(hit.collider, fromEye, toEye))
                 {
-                    continue; // a body never blocks sight
+                    continue;
                 }
 
-                return false; // real map geometry
+                return false; // real tall map geometry
             }
 
             return true;
         }
 
         public static bool IsSightClear(Vector3 fromEye, Vector3 toEye, int mask)
-        {
-            Vector3 to = toEye - fromEye;
-            float dist = to.magnitude;
-            const float bodyClearance = 0.45f;
-
-            if (dist <= bodyClearance * 2f)
-            {
-                return true;
-            }
-
-            Vector3 dir = to / dist;
-            if (mask == 0)
-            {
-                mask = ~0;
-            }
-
-            if (Physics.Raycast(
-                fromEye + dir * bodyClearance,
-                dir,
-                out var hit,
-                dist - bodyClearance * 2f,
-                mask,
-                QueryTriggerInteraction.Ignore))
-            {
-                if (hit.collider.GetComponentInParent<Character>() != null ||
-                    hit.collider.GetComponentInParent<DecoyLure>() != null)
-                {
-                    return true;
-                }
-
-                return false;
-            }
-
-            return true;
-        }
+            => IsSightClearPastBodies(fromEye, toEye, mask);
     }
 }

@@ -19,6 +19,7 @@ namespace ChaseGame.AI
         [Header("Runner cover")]
         [SerializeField] private float coverSearchRadius = 10f;
         [SerializeField] private int coverSampleCount = 12;
+        [SerializeField] private float threatMemorySeconds = 2.5f;
 
         public float VisionRadius => visionRadius;
         public float ShootRange => shootRange;
@@ -30,5 +31,6 @@ namespace ChaseGame.AI
         public float SearchRadius => searchRadius;
         public float CoverSearchRadius => coverSearchRadius;
         public int CoverSampleCount => coverSampleCount;
+        public float ThreatMemorySeconds => threatMemorySeconds;
     }
 }

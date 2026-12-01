@@ -36,5 +36,12 @@ namespace ChaseGame.AI.BehaviourTree
         // Behaviour Tree runner cover memory: the hiding place the condition node found, for
         // the action node that follows it in the same tick.
         public Vector3? CoverPoint;
+
+        // Shared runner threat memory & cover commitment: prevents the runner from immediately
+        // forgetting a nearby chaser upon ducking behind cover (Hide <-> Wander loop) and stops
+        // it from flip-flopping between cover samples at 8 Hz.
+        public Vector3? LastThreatPosition;
+        public float LastThreatSeenAt = -1f;
+        public Vector3? CommittedCoverPoint;
     }
 }

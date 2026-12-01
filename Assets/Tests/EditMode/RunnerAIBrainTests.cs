@@ -210,5 +210,33 @@ namespace ChaseGame.Tests
             Assert.DoesNotThrow(brain.TickForTests);
             Assert.AreEqual(BehaviourId.Wander, brain.Blackboard.ActiveBehaviour);
         }
+
+        [Test]
+        public void ThreatMemory_KeepsRunnerAlertBrieflyAfterBreakingSight_ThenWanders()
+        {
+            var (ch, spy, abilities, brain) = MakeRunner();
+            var threat = new GameObject("Chaser");
+            spawned.Add(threat);
+            threat.transform.position = new Vector3(3f, 0f, 0f);
+
+            // Spotted at t=10s
+            brain.Blackboard.Now = 10f;
+            brain.Blackboard.NearestThreat = threat.transform;
+            brain.TickForTests();
+            Assert.AreEqual(BehaviourId.Flee, brain.Blackboard.ActiveBehaviour);
+
+            // Sight broken 0.5s later: runner still remembers threat and does not Wander back out
+            int abilitiesBefore = abilities.Used.Count;
+            brain.Blackboard.Now = 10.5f;
+            brain.Blackboard.NearestThreat = null;
+            brain.TickForTests();
+            Assert.AreEqual(BehaviourId.Flee, brain.Blackboard.ActiveBehaviour);
+            Assert.AreEqual(abilitiesBefore, abilities.Used.Count, "should not spend skills while out of sight");
+
+            // After memory expires (> ThreatMemorySeconds), runner returns to Wander
+            brain.Blackboard.Now = 10f + config.ThreatMemorySeconds + 0.5f;
+            brain.TickForTests();
+            Assert.AreEqual(BehaviourId.Wander, brain.Blackboard.ActiveBehaviour);
+        }
     }
 }

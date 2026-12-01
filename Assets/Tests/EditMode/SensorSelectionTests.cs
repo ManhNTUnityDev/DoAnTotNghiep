@@ -144,5 +144,14 @@ namespace ChaseGame.Tests
             var picked = Sensor.NearestVisible(from, cands, radius: 10f, hasLineOfSight: (_, __) => true, currentSelection: current);
             Assert.AreSame(current, picked, "stickiness bias should prevent flip-flopping between nearly equidistant targets");
         }
+
+        [Test]
+        public void IsTopHighEnoughToBlockSight_IgnoresWaistHighFences_BlocksTallWalls()
+        {
+            Assert.IsFalse(Sensor.IsTopHighEnoughToBlockSight(colliderTopY: 1.09f, fromEyeY: 0.6f, toEyeY: 0.6f));
+            Assert.IsFalse(Sensor.IsTopHighEnoughToBlockSight(colliderTopY: 1.09f, fromEyeY: 0.8f, toEyeY: 0.8f));
+            Assert.IsTrue(Sensor.IsTopHighEnoughToBlockSight(colliderTopY: 3.0f, fromEyeY: 0.6f, toEyeY: 0.6f));
+            Assert.IsTrue(Sensor.IsTopHighEnoughToBlockSight(colliderTopY: 2.0f, fromEyeY: 0.8f, toEyeY: 0.8f));
+        }
     }
 }
