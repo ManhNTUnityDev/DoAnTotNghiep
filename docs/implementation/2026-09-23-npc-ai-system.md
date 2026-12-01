@@ -51,7 +51,7 @@ flowchart TB
 
 ## 3. Behaviour Trees (spec §8)
 
-Stateless re-tick each decision. `Selector` returns the first non-`Failure` child; `Sequence` returns the first non-`Success` child.
+- **Execution Model — Tick-based / Polling BT:** Stateless re-tick from the root (`Root.Tick(Blackboard)`) on each decision interval (`1 / AIConfig.TickRateHz`). `Selector` returns the first non-`Failure` child; `Sequence` returns the first non-`Success` child (**Priority / Deterministic BT**).
 
 ```mermaid
 flowchart TB

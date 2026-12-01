@@ -81,11 +81,12 @@
 **2.1. Nghiên cứu lý thuyết AI cho NPC**
 
 - Phân tích hạn chế của Máy trạng thái hữu hạn (*Finite State Machine – FSM*): khi số lượng trạng thái N tăng lên (Tuần tra, Đuổi bắt, Bắn, Canh lồng, Chạy trốn, Giải cứu, Phân thân...), số lượng chuyển tiếp trạng thái tăng theo bậc O(N²), gây khó khăn khi bảo trì và mở rộng.
-- Nghiên cứu cấu trúc **Behavior Tree (BT)**: tổ chức quyết định theo cấu trúc cây phân cấp định hướng độ ưu tiên từ trái sang phải, bao gồm:
+- Nghiên cứu cấu trúc **Behavior Tree (BT)**: tổ chức quyết định theo cấu trúc cây phân cấp định hướng độ ưu tiên từ trái sang phải (**Priority / Deterministic BT**), bao gồm:
   - *Composite Nodes*: Selector (hoạt động như cổng OR, chọn nhánh con đầu tiên thành công) và Sequence (hoạt động như cổng AND, thực thi tuần tự các nhánh con).
   - *Leaf Nodes*: ConditionNode (kiểm tra điều kiện môi trường) và ActionNode (thực thi hành động).
   - *Trạng thái trả về*: Success, Failure, Running.
-- Nghiên cứu kiến trúc bộ nhớ chia sẻ **Blackboard** giúp tách biệt dữ liệu nhận thức (Perception Data) khỏi logic duyệt cây.
+- **Chốt cơ chế thực thi (Execution Model) — Tick-based / Polling BT (Duyệt tuần hoàn):** Hệ thống AI NPC trong dự án được xây dựng bằng kỹ thuật Behavior Tree theo cơ chế **Tick-based / Polling BT**. Ở mỗi chu kỳ định sẵn (`TickRateHz`), cây hành vi duyệt lại từ node gốc (`Root`) xuống các nhánh con để kiểm tra điều kiện và chọn hành động, giúp NPC phản ứng tức thì với thay đổi của môi trường và dễ dàng kiểm soát luồng thực thi bằng C#.
+- Nghiên cứu kiến trúc bộ nhớ chia sẻ **Blackboard** giúp tách biệt dữ liệu nhận thức (Perception Data) và trạng thái thực thi khỏi logic duyệt cây.
 
 **2.2. Đặc tả bài toán Game Đuổi Bắt (ChaseGame)**
 
@@ -190,8 +191,9 @@
 
 **2.3. Phát triển lớp cơ sở AIBrain và Thuật toán Wander**
 
-- **Cơ chế Throttled Decision Tick & Desynchronization**:
-  - Thay vì chạy cảm biến và duyệt cây ở mỗi khung hình, AIBrain chỉ thực thi mỗi Δt = 1 / TickRateHz = 0.125s (8 lần/giây).
+- **Cơ chế thực thi Tick-based / Polling BT (Throttled Decision Tick & Desynchronization)**:
+  - Xét theo cơ chế thực thi (*Execution Model*), hệ thống sử dụng kỹ thuật **Tick-based / Polling BT (Duyệt tuần hoàn)**: tại mỗi nhịp quyết định, `BehaviourTreeBrain` gọi `Root.Tick(Blackboard)` để duyệt lại cây hành vi từ gốc xuống các nhánh lá, đánh giá điều kiện mới nhất do `Sensor` cập nhật trên `Blackboard`.
+  - Thay vì chạy cảm biến và duyệt cây ở mỗi khung hình, AIBrain chỉ thực thi theo chu kỳ định sẵn Δt = 1 / TickRateHz = 0.125s (8 lần/giây) để tối ưu hiệu năng CPU mà vẫn đảm bảo độ phản hồi tức thì của NPC.
   - Khởi tạo bộ đếm thời gian ban đầu bằng giá trị ngẫu nhiên để các NPC không cùng suy nghĩ trong một khung hình.
 - **Thuật toán đi tuần có định hướng**: khi NPC chưa có Destination hoặc đã đến gần đích, thuật toán tìm một điểm ngẫu nhiên mới trên NavMesh.
 

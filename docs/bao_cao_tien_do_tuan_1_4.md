@@ -65,10 +65,11 @@ flowchart TD
 #### 2. Nội dung công việc đã thực hiện
 1. **Nghiên cứu lý thuyết AI cho NPC:**
    * Phân tích hạn chế của Máy trạng thái hữu hạn (*Finite State Machine - FSM*): Khi số lượng trạng thái $N$ tăng lên (Tuần tra, Đuổi bắt, Bắn, Canh lồng, Chạy trốn, Giải cứu, Phân thân...), số lượng chuyển tiếp trạng thái tăng theo bậc $O(N^2)$, gây khó khăn khi bảo trì và mở rộng.
-   * Nghiên cứu cấu trúc **Behavior Tree (BT)**: Tổ chức quyết định theo cấu trúc cây phân cấp định hướng độ ưu tiên từ trái sang phải, bao gồm:
+   * Nghiên cứu cấu trúc **Behavior Tree (BT)**: Tổ chức quyết định theo cấu trúc cây phân cấp định hướng độ ưu tiên từ trái sang phải (**Priority / Deterministic BT**), bao gồm:
      * *Composite Nodes*: `Selector` (hoạt động như cổng OR, chọn nhánh con đầu tiên thành công) và `Sequence` (hoạt động như cổng AND, thực thi tuần tự các nhánh con).
      * *Leaf Nodes*: `ConditionNode` (kiểm tra điều kiện môi trường) và `ActionNode` (thực thi hành động).
      * *Trạng thái trả về*: `Success`, `Failure`, `Running`.
+   * **Chốt cơ chế thực thi (Execution Model) — Tick-based / Polling BT (Duyệt tuần hoàn)**: Hệ thống AI NPC trong dự án sử dụng kỹ thuật **Tick-based / Polling BT** — mỗi chu kỳ định sẵn (`TickRateHz`), cây duyệt lại từ gốc (`Root`) xuống để kiểm tra điều kiện và chọn hành động, đảm bảo NPC phản ứng tức thì với môi trường.
    * Nghiên cứu kiến trúc bộ nhớ chia sẻ **Blackboard** giúp tách biệt dữ liệu nhận thức (Perception Data) khỏi logic duyệt cây.
 2. **Đặc tả bài toán Game Đuổi Bắt (`ChaseGame`):**
    * Xác định 2 phe đối kháng bất đối xứng:
@@ -161,8 +162,9 @@ flowchart TD
    * `Blackboard` đóng vai trò túi dữ liệu trung tâm của mỗi NPC: chứa tham chiếu `Self`, `Roster`, `Config`, mục tiêu săn đuổi `CurrentTarget`, mối đe dọa `NearestThreat`, tọa độ đích tạm thời `Destination`, vị trí canh gác `GuardPost`, và cờ `IsFleeing`.
    * Tạo `ScriptableObject` `AIConfig.asset` với các thông số chuẩn: `visionRadius = 12m`, `shootRange = 8m`, `threatRadius = 6m`, `rescueThreatRadius = 5m`, `wanderRadius = 6m`, `tickRateHz = 8 Hz`.
 3. **Phát triển lớp cơ sở `AIBrain` (`Assets/Scripts/AI/AIBrain.cs`) và Thuật toán `Wander`:**
-   * **Cơ chế Throttled Decision Tick & Desynchronization**:
-     * Thay vì chạy cảm biến và duyệt cây ở mỗi khung hình (60–120 lần/giây), `AIBrain` chỉ thực thi mỗi $\Delta t = \frac{1}{\text{TickRateHz}} = 0.125\text{s}$ (8 lần/giây).
+   * **Cơ chế thực thi Tick-based / Polling BT (Throttled Decision Tick & Desynchronization)**:
+     * Xét theo cơ chế thực thi (*Execution Model*), hệ thống áp dụng kỹ thuật **Tick-based / Polling BT**: ở mỗi chu kỳ, cây hành vi luôn duyệt lại từ gốc (`Root.Tick(Blackboard)`) xuống các nhánh con để kiểm tra điều kiện mới nhất từ `Sensor`.
+     * Thay vì chạy cảm biến và duyệt cây ở mỗi khung hình (60–120 lần/giây), `AIBrain` chỉ thực thi mỗi $\Delta t = \frac{1}{\text{TickRateHz}} = 0.125\text{s}$ (8 lần/giây), khắc phục nhược điểm tốn CPU của Polling BT truyền thống mà vẫn giữ được phản xạ tức thì.
      * Khởi tạo bộ đếm thời gian ban đầu bằng giá trị ngẫu nhiên `accum = Random.Range(0f, tickInterval)` để phân tán thời điểm suy nghĩ của các NPC sang các frame khác nhau, tránh hiện tượng tụt FPS đột ngột (CPU spike).
    * **Thuật toán đi tuần có định hướng (`Wander` & `TryRandomPoint`)**:
      * Khi NPC chưa có `Destination` hoặc đã đến gần đích ($\le 1.5\text{m}$), thuật toán tìm một điểm ngẫu nhiên mới trên NavMesh trong bán kính $[0.45R, R]$.
