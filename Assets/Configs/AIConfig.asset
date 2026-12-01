@@ -13,8 +13,13 @@ MonoBehaviour:
   m_Name: AIConfig
   m_EditorClassIdentifier: 
   visionRadius: 12
-  shootRange: 8
-  threatRadius: 6
+  shootRange: 6
+  threatRadius: 9
   rescueThreatRadius: 5
   wanderRadius: 6
   tickRateHz: 8
+  searchDurationSeconds: 6
+  searchPointCount: 4
+  searchRadius: 4
+  coverSearchRadius: 10
+  coverSampleCount: 12

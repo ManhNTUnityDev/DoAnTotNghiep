@@ -61,7 +61,7 @@ namespace ChaseGame.AI.Actions
                 return false;
             }
 
-            float baseRadius = bb.Config != null ? bb.Config.ThreatRadius : 6f;
+            float baseRadius = bb.Config != null ? bb.Config.ThreatRadius : 9f;
             float threshold = bb.IsFleeing ? baseRadius * FleeExitMultiplier : baseRadius;
 
             Vector3 a = bb.Self.transform.position;

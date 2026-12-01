@@ -12,16 +12,16 @@ namespace ChaseGame.Abilities
     {
         [Header("Range & Cooldown")]
         [Tooltip("Maximum distance (meters) the egg projectile travels before disappearing.")]
-        [SerializeField] private float range = 8f;
-        [SerializeField] private float cooldown = 1f;
+        [SerializeField] private float range = 6f;
+        [SerializeField] private float cooldown = 2.8f;
 
         [Header("Egg Projectile")]
         [Tooltip("Prefab for the egg projectile (e.g. a Sphere prefab). Falls back to a runtime Sphere if unassigned.")]
         [SerializeField] private GameObject eggProjectilePrefab;
         [Tooltip("Flight speed (meters/second) of the fired egg projectile.")]
-        [SerializeField] private float projectileSpeed = 22f;
+        [SerializeField] private float projectileSpeed = 14.5f;
         [Tooltip("Collision sweep radius of the egg projectile.")]
-        [SerializeField] private float projectileRadius = 0.18f;
+        [SerializeField] private float projectileRadius = 0.14f;
         [SerializeField] private float eyeHeight = 0.6f;
         [SerializeField] private float muzzleForwardOffset = 0.6f;
         [SerializeField] private LayerMask hitMask = ~0;

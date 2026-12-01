@@ -99,13 +99,12 @@ namespace ChaseGame.Tests.PlayMode
             yield return WaitForFirstDecision(brain);
             Assert.AreEqual(BehaviourId.Flee, brain.Blackboard.ActiveBehaviour);
 
-            // Hold the chaser at 1.2 × ThreatRadius (7.2 m): outside the 6 m entry radius,
-            // inside the 8.1 m exit radius. The runner must keep fleeing, never flicker to Wander.
+            float holdDist = arena.Config.ThreatRadius * 1.2f; // outside entry radius, inside 1.35x exit radius
             for (float t = 0f; t < 2f; t += Time.deltaTime)
             {
                 Vector3 r = runner.transform.position;
                 Vector3 away = new Vector3(r.x - chaser.transform.position.x, 0f, r.z - chaser.transform.position.z).normalized;
-                chaser.transform.position = new Vector3(r.x, 0f, r.z) - away * 7.2f;
+                chaser.transform.position = new Vector3(r.x, 0f, r.z) - away * holdDist;
                 yield return null;
                 Assert.AreEqual(BehaviourId.Flee, brain.Blackboard.ActiveBehaviour, $"flickered at t={t:0.00}");
             }

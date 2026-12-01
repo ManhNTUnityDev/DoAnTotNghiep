@@ -66,10 +66,10 @@ namespace ChaseGame.Tests
             spawned.Add(egg.gameObject);
             Assert.AreEqual(6f, egg.MaxRange, 1e-4f);
 
-            // Step partially (e.g. ~2.2 meters at 22m/s -> 0.1s)
+            // Step partially (e.g. ~1.45 meters at 14.5m/s -> 0.1s)
             egg.Step(0.1f);
             Assert.IsTrue(egg != null, "Egg should still exist before reaching max range");
-            Assert.Greater(egg.TraveledDistance, 2f);
+            Assert.Greater(egg.TraveledDistance, 1.2f);
 
             // Step beyond remaining range -> egg should self-destruct
             egg.Step(1f);

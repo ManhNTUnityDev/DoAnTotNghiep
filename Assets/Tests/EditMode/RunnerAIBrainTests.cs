@@ -81,21 +81,24 @@ namespace ChaseGame.Tests
             var threat = new GameObject("Chaser");
             spawned.Add(threat);
 
-            // Step 1: Threat inside 6m triggers fleeing and clears stale wander destination.
+            float baseRadius = config.ThreatRadius; // 9m
+            float exitRadius = baseRadius * ChaseGame.AI.Actions.RunnerActions.FleeExitMultiplier; // 12.15m
+
+            // Step 1: Threat inside baseRadius triggers fleeing and clears stale wander destination.
             brain.Blackboard.Destination = new Vector3(10f, 0f, 0f);
-            threat.transform.position = new Vector3(5.8f, 0f, 0f);
+            threat.transform.position = new Vector3(baseRadius - 0.2f, 0f, 0f);
             brain.Blackboard.NearestThreat = threat.transform;
             brain.TickForTests();
 
             Assert.IsTrue(brain.Blackboard.IsFleeing);
             Assert.IsNull(brain.Blackboard.Destination, "fleeing must clear stale wander destination");
 
-            // Step 2: Threat at 6.5m (just outside 6m base radius, inside 8.1m exit radius) keeps fleeing.
-            threat.transform.position = new Vector3(6.5f, 0f, 0f);
+            // Step 2: Threat just outside baseRadius, inside exitRadius keeps fleeing.
+            threat.transform.position = new Vector3(baseRadius + 0.5f, 0f, 0f);
             Assert.IsTrue(RunnerAIBrain.ThreatNear(brain.Blackboard));
 
-            // Step 3: Threat at 8.5m (beyond hysteresis exit radius) stops fleeing.
-            threat.transform.position = new Vector3(8.5f, 0f, 0f);
+            // Step 3: Threat beyond hysteresis exitRadius stops fleeing.
+            threat.transform.position = new Vector3(exitRadius + 0.5f, 0f, 0f);
             Assert.IsFalse(RunnerAIBrain.ThreatNear(brain.Blackboard));
         }
 

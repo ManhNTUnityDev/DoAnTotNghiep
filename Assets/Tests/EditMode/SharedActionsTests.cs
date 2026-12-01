@@ -41,14 +41,14 @@ namespace ChaseGame.Tests
         }
 
         [Test]
-        public void ChaserActions_CanShoot_NullConfig_UsesDefaultRange8()
+        public void ChaserActions_CanShoot_NullConfig_UsesDefaultRange6()
         {
             var bb = MakeBlackboard(Team.Chaser, out _);
 
-            bb.CurrentTarget = MakeTarget(new Vector3(7.9f, 0f, 0f));
+            bb.CurrentTarget = MakeTarget(new Vector3(5.9f, 0f, 0f));
             Assert.IsTrue(ChaserActions.CanShoot(bb));
 
-            bb.CurrentTarget = MakeTarget(new Vector3(8.1f, 0f, 0f));
+            bb.CurrentTarget = MakeTarget(new Vector3(6.1f, 0f, 0f));
             Assert.IsFalse(ChaserActions.CanShoot(bb));
         }
 

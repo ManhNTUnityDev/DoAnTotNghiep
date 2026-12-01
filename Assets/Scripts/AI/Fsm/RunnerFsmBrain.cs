@@ -30,7 +30,7 @@ namespace ChaseGame.AI.Fsm
                     return false;
                 }
 
-                float radius = bb.Config != null ? bb.Config.CoverSearchRadius : 8f;
+                float radius = bb.Config != null ? bb.Config.CoverSearchRadius : 10f;
                 int samples = bb.Config != null ? bb.Config.CoverSampleCount : 12;
 
                 if (RunnerActions.TryFindCoverPoint(

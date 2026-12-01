@@ -17,7 +17,7 @@ namespace ChaseGame.AI.Actions
                 return false;
             }
 
-            float range = bb.Config != null ? bb.Config.ShootRange : 8f;
+            float range = bb.Config != null ? bb.Config.ShootRange : 6f;
             Vector3 a = bb.Self.transform.position;
             Vector3 b = bb.CurrentTarget.position;
             float planar = AIActions.PlanarDistance(a, b);

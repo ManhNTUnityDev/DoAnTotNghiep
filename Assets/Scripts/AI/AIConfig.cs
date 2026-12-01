@@ -6,8 +6,8 @@ namespace ChaseGame.AI
     public class AIConfig : ScriptableObject
     {
         [SerializeField] private float visionRadius = 12f;
-        [SerializeField] private float shootRange = 8f;
-        [SerializeField] private float threatRadius = 6f;
+        [SerializeField] private float shootRange = 6f;
+        [SerializeField] private float threatRadius = 9f;
         [SerializeField] private float wanderRadius = 6f;
         [SerializeField] private float tickRateHz = 8f;
 
@@ -17,7 +17,7 @@ namespace ChaseGame.AI
         [SerializeField] private float searchRadius = 4f;
 
         [Header("Runner cover")]
-        [SerializeField] private float coverSearchRadius = 8f;
+        [SerializeField] private float coverSearchRadius = 10f;
         [SerializeField] private int coverSampleCount = 12;
 
         public float VisionRadius => visionRadius;
