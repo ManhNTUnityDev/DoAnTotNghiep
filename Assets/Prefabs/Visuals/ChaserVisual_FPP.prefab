@@ -81,6 +81,10 @@ PrefabInstance:
       value: ChaserVisual_FPP
       objectReference: {fileID: 0}
     - target: {fileID: 5866666021909216657, guid: cf1a3fa22fde4ca4d8c838b2de5a376e, type: 3}
+      propertyPath: m_CullingMode
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: cf1a3fa22fde4ca4d8c838b2de5a376e, type: 3}
       propertyPath: m_Controller
       value: 
       objectReference: {fileID: 9100000, guid: 8e4a1f6c9b2d4753a1c8e5f20b9d3467, type: 2}

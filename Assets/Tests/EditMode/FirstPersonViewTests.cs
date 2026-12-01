@@ -121,5 +121,37 @@ namespace ChaseGame.Tests
                 Object.DestroyImmediate(go);
             }
         }
+
+        [Test]
+        public void Activate_VisibleFirstPersonModel_PreventsFrustumCulling()
+        {
+            var root = new GameObject("Chaser");
+            var camGo = new GameObject("Cam");
+            try
+            {
+                camGo.AddComponent<Camera>();
+                var anchor = new GameObject("EyeAnchor").transform;
+                anchor.SetParent(root.transform, false);
+
+                var visual = new GameObject("Visual_FirstPerson");
+                visual.transform.SetParent(root.transform, false);
+                var smr = visual.AddComponent<SkinnedMeshRenderer>();
+                var anim = visual.AddComponent<Animator>();
+                smr.updateWhenOffscreen = false;
+                anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+
+                var view = root.AddComponent<FirstPersonView>();
+                view.Configure(anchor, hideVisual: false);
+                view.Activate(camGo.transform, pad: null);
+
+                Assert.IsTrue(smr.updateWhenOffscreen, "FPP viewmodel must keep updating offscreen bounds");
+                Assert.AreEqual(AnimatorCullingMode.AlwaysAnimate, anim.cullingMode);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(camGo);
+            }
+        }
     }
 }

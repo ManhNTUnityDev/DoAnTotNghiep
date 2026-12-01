@@ -203,9 +203,20 @@ namespace ChaseGame.EditorTools
                 animator.runtimeAnimatorController = controller;
                 animator.applyRootMotion = false;
 
-                // The clips carry no root motion (the Armature position curves are constant), and
-                // the body is driven by CharacterController, so culling transforms is safe.
-                animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+                // The world model carries no root motion, so culling off-screen transforms is safe.
+                // The FPP viewmodel offsets shoulders forward from its bind-pose bounds, so it must
+                // always animate and keep SkinnedMeshRenderers updating to avoid frustum culling.
+                animator.cullingMode = applyFppShoulderOffset
+                    ? AnimatorCullingMode.AlwaysAnimate
+                    : AnimatorCullingMode.CullUpdateTransforms;
+
+                if (applyFppShoulderOffset)
+                {
+                    foreach (var smr in instance.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                    {
+                        smr.updateWhenOffscreen = true;
+                    }
+                }
 
                 if (instance.GetComponent<CharacterAnimationController>() == null)
                 {

@@ -111,6 +111,21 @@ namespace ChaseGame.Infrastructure
                     renderer.enabled = false;
                 }
             }
+            else
+            {
+                // First-person viewmodels push shoulder bones forward from their bind-pose AABB;
+                // without updateWhenOffscreen + AlwaysAnimate, Unity frustum-culls the wings
+                // whenever the stale bind-pose bounds slip below/behind the near plane.
+                foreach (var smr in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    smr.updateWhenOffscreen = true;
+                }
+
+                foreach (var anim in GetComponentsInChildren<Animator>(true))
+                {
+                    anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                }
+            }
 
             active = true;
             ApplyToTransforms();
