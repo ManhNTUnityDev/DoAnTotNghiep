@@ -22,21 +22,18 @@ namespace ChaseGame.EditorTools
         private const string FppRigPath = "Assets/Models/Player/Rig_Chick_Prop.fbx";
 
         private const string IdleClipPath = "Assets/Models/Player/Anim_FPP/Armature_Chic_FPP_Idle.anim";
-        private const string WalkClipPath = "Assets/Models/Player/Anim_FPP/Armature_Chic_FPP_Walk.anim";
+        private const string WorldWalkClipPath = "Assets/Models/Player/Anim_FPP/Armature_Chic_FPP_Walk.anim";
+        private const string FppWalkClipPath = "Assets/Models/Player/Anim_FPP/Armature_Chic_FPP_Walk_ViewModel.anim";
         private const string AttackClipPath = "Assets/Models/Player/Anim_FPP/Armature_Chic_FPP_Attack.anim";
 
-        private const string ControllerPath = "Assets/Models/Chicken/Chic.controller";
+        private const string WorldControllerPath = "Assets/Models/Chicken/Chic.controller";
+        private const string FppControllerPath = "Assets/Models/Chicken/Chic_FPP.controller";
         private const string FppVisualPrefabPath = "Assets/Prefabs/Visuals/ChaserVisual_FPP.prefab";
         private const string WorldVisualPrefabPath = "Assets/Prefabs/Visuals/ChaserVisual_World.prefab";
         private const string ChaserCharacterPath = "Assets/Prefabs/ChaserCharacter.prefab";
 
-        // Speed is normalized 0..1 by CharacterAnimationController. Chaser base speed is 5 m/s
-        // (ChaserStats) and top speed 8 m/s (SpeedBoost multiplier 1.6), so plain walking sits at
-        // 5/8 = 0.625 and boosted running at 1.0.
-        private const float WalkThreshold = 0.625f;
-        private const float RunTimeScale = 1.6f;
-
         private const string SpeedParam = "Speed";
+        private const string SpeedMultiplierParam = "SpeedMultiplier";
         private const string OnAbilityParam = "OnAbility";
         private const string AbilityIdParam = "AbilityID";
 
@@ -58,9 +55,10 @@ namespace ChaseGame.EditorTools
         public static void Run()
         {
             EnsureMainRigAvatar();
-            var controller = BuildController();
-            var fpp = BuildVisualPrefab(FppRigPath, FppVisualPrefabPath, controller, applyFppShoulderOffset: true);
-            var world = BuildVisualPrefab(MainRigPath, WorldVisualPrefabPath, controller, applyFppShoulderOffset: false);
+            var worldController = BuildController(WorldControllerPath, WorldWalkClipPath);
+            var fppController = BuildController(FppControllerPath, FppWalkClipPath);
+            var fpp = BuildVisualPrefab(FppRigPath, FppVisualPrefabPath, fppController, applyFppShoulderOffset: true);
+            var world = BuildVisualPrefab(MainRigPath, WorldVisualPrefabPath, worldController, applyFppShoulderOffset: false);
             RewireChaserCharacter(fpp, world);
 
             AssetDatabase.SaveAssets();
@@ -100,39 +98,41 @@ namespace ChaseGame.EditorTools
             }
         }
 
-        private static AnimatorController BuildController()
+        private static AnimatorController BuildController(string controllerPath, string walkClipPath)
         {
             var idle = Load<AnimationClip>(IdleClipPath);
-            var walk = Load<AnimationClip>(WalkClipPath);
+            var walk = Load<AnimationClip>(walkClipPath);
             var attack = Load<AnimationClip>(AttackClipPath);
 
-            EnsureAssetFolder(ControllerPath);
-            AssetDatabase.DeleteAsset(ControllerPath);
-            var controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
+            EnsureAssetFolder(controllerPath);
+            AssetDatabase.DeleteAsset(controllerPath);
+            var controller = AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
 
-            // Same parameter set the Runner's NPC.controller uses, so one shared
-            // CharacterAnimationController drives both roles. IsJailed is deliberately absent:
-            // JailService only ever jails Runners, and CharacterAnimationController guards the
-            // parameter with HasBoolParameter.
+            // Same base parameter set the Runner's NPC.controller uses, plus SpeedMultiplier so
+            // Locomotion plays at 1x during normal walking and scales cleanly only during SpeedBoost.
             controller.AddParameter(SpeedParam, AnimatorControllerParameterType.Float);
+            controller.AddParameter(new AnimatorControllerParameter
+            {
+                name = SpeedMultiplierParam,
+                type = AnimatorControllerParameterType.Float,
+                defaultFloat = 1f,
+            });
             controller.AddParameter(OnAbilityParam, AnimatorControllerParameterType.Trigger);
             controller.AddParameter(AbilityIdParam, AnimatorControllerParameterType.Int);
 
             var locomotion = controller.CreateBlendTreeInController("Locomotion", out BlendTree tree, 0);
+            locomotion.speedParameterActive = true;
+            locomotion.speedParameter = SpeedMultiplierParam;
             tree.blendParameter = SpeedParam;
             tree.blendType = BlendTreeType.Simple1D;
             tree.useAutomaticThresholds = false;
 
-            // No real Run clip exists yet; the run slot reuses Walk at 1.6x playback. Swapping in a
-            // proper Run clip later is a one-line change to this child.
             tree.AddChild(idle, 0f);
-            tree.AddChild(walk, WalkThreshold);
             tree.AddChild(walk, 1f);
 
             var children = tree.children;
             children[0].timeScale = 1f;
             children[1].timeScale = 1f;
-            children[2].timeScale = RunTimeScale;
             tree.children = children;
 
             // The ability pose lives on the BASE layer behind an Any State transition rather than
@@ -158,7 +158,7 @@ namespace ChaseGame.EditorTools
 
             EditorUtility.SetDirty(controller);
             AssetDatabase.SaveAssets();
-            Debug.Log("[ChaserVisualSetup] Built " + ControllerPath);
+            Debug.Log("[ChaserVisualSetup] Built " + controllerPath);
             return controller;
         }
 

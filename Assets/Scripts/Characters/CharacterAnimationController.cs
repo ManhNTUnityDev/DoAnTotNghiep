@@ -15,9 +15,11 @@ namespace ChaseGame.Characters
         private ICharacterAbilities iAbilities;
         private ICharacterMovement iMovement;
         private bool hasJailedParameter;
+        private bool hasSpeedMultiplierParameter;
 
         // Animator Hashes
         private static readonly int SpeedHash = Animator.StringToHash("Speed");
+        private static readonly int SpeedMultiplierHash = Animator.StringToHash("SpeedMultiplier");
         private static readonly int IsJailedHash = Animator.StringToHash("IsJailed");
         private static readonly int OnAbilityHash = Animator.StringToHash("OnAbility");
         private static readonly int AbilityIDHash = Animator.StringToHash("AbilityID");
@@ -25,6 +27,11 @@ namespace ChaseGame.Characters
         private void Awake()
         {
             animator = GetComponent<Animator>();
+
+            // Characters are driven by CharacterController on the parent root; leaving root
+            // motion on a child visual accumulates clip RootT drift into localPosition with no
+            // gravity (e.g. RunnerNPC slowly floating above the ground while running).
+            animator.applyRootMotion = false;
             
             // If references are not assigned in Inspector, try to find them on parent/self
             if (character == null) character = GetComponentInParent<Character>();
@@ -33,12 +40,13 @@ namespace ChaseGame.Characters
 
             iMovement = movement;
             iAbilities = abilities;
-            hasJailedParameter = HasBoolParameter(animator, "IsJailed");
+            hasJailedParameter = HasParameter(animator, "IsJailed", AnimatorControllerParameterType.Bool);
+            hasSpeedMultiplierParameter = HasParameter(animator, "SpeedMultiplier", AnimatorControllerParameterType.Float);
         }
 
-        // Guards against controllers that don't declare IsJailed (Unity logs a warning
+        // Guards against controllers that don't declare optional parameters (Unity logs a warning
         // every frame for a missing parameter).
-        private static bool HasBoolParameter(Animator target, string parameterName)
+        private static bool HasParameter(Animator target, string parameterName, AnimatorControllerParameterType type)
         {
             if (target == null || target.runtimeAnimatorController == null)
             {
@@ -47,7 +55,7 @@ namespace ChaseGame.Characters
 
             foreach (var parameter in target.parameters)
             {
-                if (parameter.type == AnimatorControllerParameterType.Bool && parameter.name == parameterName)
+                if (parameter.type == type && parameter.name == parameterName)
                 {
                     return true;
                 }
@@ -89,13 +97,20 @@ namespace ChaseGame.Characters
                 // the velocity might be from NavMeshAgent. Let's use the local plane velocity.
                 Vector3 horizontalVelocity = cc != null ? new Vector3(cc.velocity.x, 0, cc.velocity.z) : Vector3.zero;
 
-                // MaxSpeed already includes the SpeedBoost multiplier, so a boosted character does
-                // not jump straight to 1: the clip keeps matching leg speed relative to the body.
-                animator.SetFloat(
-                    SpeedHash,
-                    NormalizeSpeed(horizontalVelocity.magnitude, movement.MaxSpeed),
-                    0.1f,
-                    Time.deltaTime);
+                float normalizedSpeed = NormalizeSpeed(horizontalVelocity.magnitude, movement.MaxSpeed);
+
+                // MaxSpeed already includes the SpeedBoost multiplier, so Speed stays in 0..1 while
+                // SpeedMultiplier scales locomotion playback rate only when boosted.
+                animator.SetFloat(SpeedHash, normalizedSpeed, 0.1f, Time.deltaTime);
+
+                if (hasSpeedMultiplierParameter)
+                {
+                    animator.SetFloat(
+                        SpeedMultiplierHash,
+                        ComputeLocomotionPlaybackSpeed(normalizedSpeed, movement.SpeedMultiplier),
+                        0.1f,
+                        Time.deltaTime);
+                }
             }
 
             // 2. Update Capture State (Jailed) — drives the caged idle pose.
@@ -131,6 +146,14 @@ namespace ChaseGame.Characters
             }
 
             return Mathf.Clamp01(planarSpeed / maxSpeed);
+        }
+
+        // Pure helper: scales the Locomotion state playback speed with SpeedBoost only while moving,
+        // keeping Idle at 1x even if SpeedBoost is active while standing still.
+        public static float ComputeLocomotionPlaybackSpeed(float normalizedSpeed, float speedMultiplier)
+        {
+            float clampedMultiplier = Mathf.Max(0.1f, speedMultiplier);
+            return Mathf.Lerp(1f, clampedMultiplier, Mathf.Clamp01(normalizedSpeed));
         }
 
         private void HandleAbilityUsed(int abilityId)

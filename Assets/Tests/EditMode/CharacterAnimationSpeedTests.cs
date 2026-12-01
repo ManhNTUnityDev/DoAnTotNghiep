@@ -47,5 +47,23 @@ namespace ChaseGame.Tests
         {
             Assert.AreEqual(0f, CharacterAnimationController.NormalizeSpeed(5f, 0f), 1e-4f);
         }
+
+        [Test]
+        public void PlaybackSpeed_NormalWalking_StaysAtOneX()
+        {
+            Assert.AreEqual(1f, CharacterAnimationController.ComputeLocomotionPlaybackSpeed(1f, 1f), 1e-4f);
+        }
+
+        [Test]
+        public void PlaybackSpeed_BoostedWhileMoving_MatchesSpeedMultiplier()
+        {
+            Assert.AreEqual(1.45f, CharacterAnimationController.ComputeLocomotionPlaybackSpeed(1f, 1.45f), 1e-4f);
+        }
+
+        [Test]
+        public void PlaybackSpeed_BoostedWhileStandingStill_KeepsIdleAtOneX()
+        {
+            Assert.AreEqual(1f, CharacterAnimationController.ComputeLocomotionPlaybackSpeed(0f, 1.45f), 1e-4f);
+        }
     }
 }
