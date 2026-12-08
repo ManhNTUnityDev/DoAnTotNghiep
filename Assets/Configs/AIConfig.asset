@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c1f09c60a5b5a61479ba235e030743b7, type: 3}
   m_Name: AIConfig
   m_EditorClassIdentifier: 
+  useAdaptiveContext: 1
   visionRadius: 12
   shootRange: 6
   threatRadius: 9

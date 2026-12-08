@@ -37,6 +37,9 @@ namespace ChaseGame.Infrastructure
         public static BrainKind ResolveBrainKind(Team team, MatchSetupOptions options)
             => team == Team.Chaser ? options.ChaserBrain : options.RunnerBrain;
 
+        public static bool ResolveAdaptiveContext(Team team, MatchSetupOptions options)
+            => team == Team.Chaser ? options.ChaserUseAdaptiveContext : options.RunnerUseAdaptiveContext;
+
         // Slot 0 of the player's team is the human, unless the match has no human at all.
         public static bool IsPlayerSlot(Team team, int index, Team playerTeam, MatchSetupOptions options)
             => options.HasHumanPlayer && team == playerTeam && index == 0;
@@ -81,6 +84,10 @@ namespace ChaseGame.Infrastructure
                 return;
             }
 
+            AIConfig teamConfig = settings.aiConfig != null
+                ? settings.aiConfig.WithAdaptiveContext(ResolveAdaptiveContext(team, MatchSetup.Effective))
+                : null;
+
             for (int i = 0; i < points.Length; i++)
             {
                 var point = points[i];
@@ -93,7 +100,7 @@ namespace ChaseGame.Infrastructure
 
                 foreach (var decoy in character.GetComponents<Abilities.Decoy>())
                 {
-                    decoy.Configure(roster, settings.aiConfig);
+                    decoy.Configure(roster, teamConfig);
                 }
 
                 bool isPlayer = IsPlayerSlot(team, i, playerTeam, MatchSetup.Effective);
@@ -116,15 +123,15 @@ namespace ChaseGame.Infrastructure
                 }
                 else
                 {
-                    AttachAIBrain(character, team);
+                    AttachAIBrain(character, team, teamConfig);
                 }
             }
         }
 
-        private void AttachAIBrain(Character character, Team team)
+        private void AttachAIBrain(Character character, Team team, AIConfig config)
         {
             var brain = BrainFactory.Add(character.gameObject, team, ResolveBrainKind(team, MatchSetup.Effective));
-            brain.Initialize(character, roster, settings.aiConfig);
+            brain.Initialize(character, roster, config);
         }
     }
 }

@@ -79,9 +79,13 @@ namespace ChaseGame.AI
 
             accum = 0f;
 
+            Transform prevTarget = Blackboard.CurrentTarget;
             watch.Restart();
             sensor.Sense(Blackboard);
             double senseMs = watch.Elapsed.TotalMilliseconds;
+            bool targetSwitched = prevTarget != null &&
+                                  Blackboard.CurrentTarget != null &&
+                                  prevTarget != Blackboard.CurrentTarget;
 
             Blackboard.Now = Time.time;
             var before = Blackboard.ActiveBehaviour;
@@ -89,7 +93,7 @@ namespace ChaseGame.AI
             Decide(Blackboard);
             double decideMs = watch.Elapsed.TotalMilliseconds;
 
-            Stats.Record(senseMs, decideMs, before, Blackboard.ActiveBehaviour);
+            Stats.Record(senseMs, decideMs, before, Blackboard.ActiveBehaviour, targetSwitched);
         }
 
         // Test seam: run one decision tick without the frame timer or sensor,

@@ -5,6 +5,9 @@ namespace ChaseGame.AI
     [CreateAssetMenu(menuName = "ChaseGame/AI Config", fileName = "AIConfig")]
     public class AIConfig : ScriptableObject
     {
+        [Header("Ablation Study (Context-Adaptive BT vs Static BT)")]
+        [SerializeField] private bool useAdaptiveContext = true;
+
         [SerializeField] private float visionRadius = 12f;
         [SerializeField] private float shootRange = 6f;
         [SerializeField] private float threatRadius = 9f;
@@ -21,6 +24,7 @@ namespace ChaseGame.AI
         [SerializeField] private int coverSampleCount = 12;
         [SerializeField] private float threatMemorySeconds = 2.5f;
 
+        public bool UseAdaptiveContext => useAdaptiveContext;
         public float VisionRadius => visionRadius;
         public float ShootRange => shootRange;
         public float ThreatRadius => threatRadius;
@@ -32,5 +36,22 @@ namespace ChaseGame.AI
         public float CoverSearchRadius => coverSearchRadius;
         public int CoverSampleCount => coverSampleCount;
         public float ThreatMemorySeconds => threatMemorySeconds;
+
+        /// <summary>
+        /// Returns an AIConfig with the requested adaptive-context flag. Clones the asset
+        /// at runtime when the flag differs so cross-matchups (e.g. adaptive_static) can run
+        /// both modes in the same match without mutating the shared ScriptableObject.
+        /// </summary>
+        public AIConfig WithAdaptiveContext(bool enabled)
+        {
+            if (useAdaptiveContext == enabled)
+            {
+                return this;
+            }
+
+            var copy = Instantiate(this);
+            copy.useAdaptiveContext = enabled;
+            return copy;
+        }
     }
 }

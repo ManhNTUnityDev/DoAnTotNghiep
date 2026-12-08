@@ -78,7 +78,8 @@ namespace ChaseGame.Tests
                 "first_capture_s,last_capture_s,match_duration_s," +
                 "chaser_mean_decide_ms,chaser_max_decide_ms,chaser_mean_sense_ms," +
                 "runner_mean_decide_ms,runner_max_decide_ms,runner_mean_sense_ms," +
-                "chaser_changes_per_min,runner_changes_per_min,time_scale",
+                "chaser_changes_per_min,runner_changes_per_min," +
+                "chaser_target_switches_per_min,runner_flee_flickers_per_min,time_scale",
                 MatchCsv.Header);
         }
 
@@ -107,6 +108,22 @@ namespace ChaseGame.Tests
 
             Assert.AreEqual("5.000", fields[17], "5 changes over 60 s is 5 per minute");
             Assert.AreEqual("0.000", fields[18]);
+        }
+
+        [Test]
+        public void Format_StabilityMetricsPerMinute_WrittenBeforeTimeScale()
+        {
+            var row = SampleRow();
+            row.MatchDurationSeconds = 30f;
+            row.ChaserStats.Record(0, 0, BehaviourId.Chase, BehaviourId.Chase, targetSwitched: true);
+            row.ChaserStats.Record(0, 0, BehaviourId.Chase, BehaviourId.Chase, targetSwitched: true);
+            row.RunnerStats.Record(0, 0, BehaviourId.Flee, BehaviourId.Wander, targetSwitched: false);
+
+            var fields = MatchCsv.Format(row).Split(',');
+
+            Assert.AreEqual("4.000", fields[19], "2 target switches in 30 s = 4 per minute");
+            Assert.AreEqual("2.000", fields[20], "1 flee-wander flicker in 30 s = 2 per minute");
+            Assert.AreEqual("3.000", fields[21], "time_scale stays last");
         }
 
         [Test]

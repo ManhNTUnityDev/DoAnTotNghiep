@@ -19,10 +19,19 @@ namespace ChaseGame.AI
         // behaviour of a match (None → something) is not a switch.
         public int BehaviourChanges { get; private set; }
 
+        // Ablation stability metrics:
+        // - TargetSwitches: chaser switched directly from one non-null target to another.
+        // - FleeWanderFlickers: runner oscillated directly between Flee and Wander.
+        public int TargetSwitches { get; private set; }
+        public int FleeWanderFlickers { get; private set; }
+
         public double MeanDecideMs => Ticks > 0 ? TotalDecideMs / Ticks : 0.0;
         public double MeanSenseMs => Ticks > 0 ? TotalSenseMs / Ticks : 0.0;
 
         public void Record(double senseMs, double decideMs, BehaviourId before, BehaviourId after)
+            => Record(senseMs, decideMs, before, after, targetSwitched: false);
+
+        public void Record(double senseMs, double decideMs, BehaviourId before, BehaviourId after, bool targetSwitched)
         {
             Ticks++;
             TotalSenseMs += senseMs;
@@ -35,6 +44,17 @@ namespace ChaseGame.AI
             if (before != BehaviourId.None && before != after)
             {
                 BehaviourChanges++;
+
+                if ((before == BehaviourId.Flee && after == BehaviourId.Wander) ||
+                    (before == BehaviourId.Wander && after == BehaviourId.Flee))
+                {
+                    FleeWanderFlickers++;
+                }
+            }
+
+            if (targetSwitched)
+            {
+                TargetSwitches++;
             }
         }
 
@@ -57,6 +77,8 @@ namespace ChaseGame.AI
                 merged.TotalSenseMs += part.TotalSenseMs;
                 merged.TotalDecideMs += part.TotalDecideMs;
                 merged.BehaviourChanges += part.BehaviourChanges;
+                merged.TargetSwitches += part.TargetSwitches;
+                merged.FleeWanderFlickers += part.FleeWanderFlickers;
                 if (part.MaxDecideMs > merged.MaxDecideMs)
                 {
                     merged.MaxDecideMs = part.MaxDecideMs;

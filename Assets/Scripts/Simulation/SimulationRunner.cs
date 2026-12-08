@@ -123,6 +123,8 @@ namespace ChaseGame.Simulation
                 HasHumanPlayer = false,
                 ChaserBrain = match.ChaserBrain,
                 RunnerBrain = match.RunnerBrain,
+                ChaserUseAdaptiveContext = match.ChaserUseAdaptiveContext,
+                RunnerUseAdaptiveContext = match.RunnerUseAdaptiveContext,
             };
             Random.InitState(match.Seed);
         }

@@ -37,6 +37,12 @@ namespace ChaseGame.AI
         {
             bb.CoverPoint = null;
 
+            if (bb.Config != null && !bb.Config.UseAdaptiveContext)
+            {
+                bb.CommittedCoverPoint = null;
+                return false;
+            }
+
             if (RunnerActions.ResolveCoverPoint(bb, out var point))
             {
                 bb.CoverPoint = point;

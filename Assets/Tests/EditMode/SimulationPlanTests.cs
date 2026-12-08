@@ -69,6 +69,35 @@ namespace ChaseGame.Tests
         }
 
         [Test]
+        public void AblationFullPlan_Has120Matches_WithSharedSeedsAndAdaptiveFlags()
+        {
+            var matches = SimulationPlan.AblationFull().Expand();
+
+            Assert.AreEqual(120, matches.Count);
+            Assert.AreEqual(12, SimulationPlan.AblationQuick().Expand().Count);
+            CollectionAssert.AreEqual(
+                new[] { "static_static", "adaptive_adaptive", "adaptive_static", "static_adaptive" },
+                matches.Select(m => m.Matchup).Distinct().ToArray());
+
+            var byMatchup = matches.GroupBy(m => m.Matchup).ToDictionary(g => g.Key, g => g.ToList());
+            foreach (var list in byMatchup.Values)
+            {
+                Assert.AreEqual(30, list.Count);
+                CollectionAssert.AreEqual(byMatchup["static_static"].Select(m => m.Seed), list.Select(m => m.Seed));
+                Assert.IsTrue(list.All(m => m.ChaserBrain == BrainKind.BehaviourTree && m.RunnerBrain == BrainKind.BehaviourTree));
+            }
+
+            Assert.IsFalse(byMatchup["static_static"][0].ChaserUseAdaptiveContext);
+            Assert.IsFalse(byMatchup["static_static"][0].RunnerUseAdaptiveContext);
+            Assert.IsTrue(byMatchup["adaptive_adaptive"][0].ChaserUseAdaptiveContext);
+            Assert.IsTrue(byMatchup["adaptive_adaptive"][0].RunnerUseAdaptiveContext);
+            Assert.IsTrue(byMatchup["adaptive_static"][0].ChaserUseAdaptiveContext);
+            Assert.IsFalse(byMatchup["adaptive_static"][0].RunnerUseAdaptiveContext);
+            Assert.IsFalse(byMatchup["static_adaptive"][0].ChaserUseAdaptiveContext);
+            Assert.IsTrue(byMatchup["static_adaptive"][0].RunnerUseAdaptiveContext);
+        }
+
+        [Test]
         public void SimulationProgress_RecordTwiceForSameIndex_KeepsOneRow()
         {
             var progress = new SimulationProgress(SimulationPlan.Quick().Expand());

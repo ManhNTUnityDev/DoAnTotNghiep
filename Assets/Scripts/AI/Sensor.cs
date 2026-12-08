@@ -58,11 +58,14 @@ namespace ChaseGame.AI
             IReadOnlyList<Candidate> candidates,
             float radius,
             Func<Vector3, Vector3, bool> hasLineOfSight,
-            Transform currentSelection)
+            Transform currentSelection,
+            bool useStickiness = true)
         {
             Transform best = null;
             float baseMaxSqr = radius * radius;
-            float retainMaxSqr = (radius * RetainRadiusMultiplier) * (radius * RetainRadiusMultiplier);
+            float retainMult = useStickiness ? RetainRadiusMultiplier : 1f;
+            float stickinessBias = useStickiness ? StickinessSqrBias : 1f;
+            float retainMaxSqr = (radius * retainMult) * (radius * retainMult);
             float bestScoreSqr = float.MaxValue;
 
             foreach (var cand in candidates)
@@ -76,7 +79,7 @@ namespace ChaseGame.AI
                     continue;
                 }
 
-                float scoreSqr = isCurrent ? sqr * StickinessSqrBias : sqr;
+                float scoreSqr = isCurrent ? sqr * stickinessBias : sqr;
                 if (scoreSqr >= bestScoreSqr)
                 {
                     continue;
@@ -117,7 +120,8 @@ namespace ChaseGame.AI
 
             Vector3 eye = transform.position + Vector3.up * eyeHeight;
             Transform previous = bb.Self.Team == Team.Chaser ? bb.CurrentTarget : bb.NearestThreat;
-            var target = NearestVisible(eye, candidates, bb.Config.VisionRadius, HasLineOfSight, previous);
+            bool useStickiness = bb.Config == null || bb.Config.UseAdaptiveContext;
+            var target = NearestVisible(eye, candidates, bb.Config.VisionRadius, HasLineOfSight, previous, useStickiness);
 
             if (bb.Self.Team == Team.Chaser)
             {

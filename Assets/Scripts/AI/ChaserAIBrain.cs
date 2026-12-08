@@ -39,6 +39,12 @@ namespace ChaseGame.AI
         // Returns Failure whenever no sweep applies, so the Selector falls through to Wander.
         private static NodeStatus SearchBranch(Blackboard bb)
         {
+            if (bb.Config != null && !bb.Config.UseAdaptiveContext)
+            {
+                bb.SearchStartedAt = 0f;
+                return NodeStatus.Failure;
+            }
+
             if (ChaserActions.HasTarget(bb))
             {
                 bb.SearchStartedAt = 0f;

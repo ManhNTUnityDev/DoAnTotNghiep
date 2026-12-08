@@ -70,6 +70,27 @@ namespace ChaseGame.Tests
             Assert.AreEqual(0.5, merged.TotalSenseMs, 1e-9);
             Assert.AreEqual(0.9, merged.MaxDecideMs, 1e-9);
             Assert.AreEqual(2, merged.BehaviourChanges);
+            Assert.AreEqual(1, merged.FleeWanderFlickers);
+        }
+
+        [Test]
+        public void Record_TracksTargetSwitchesAndFleeWanderFlickers()
+        {
+            var a = new DecisionStats();
+            a.Record(0.1, 0.2, BehaviourId.Chase, BehaviourId.Chase, targetSwitched: true);
+            a.Record(0.1, 0.2, BehaviourId.Flee, BehaviourId.Wander, targetSwitched: false);
+            a.Record(0.1, 0.2, BehaviourId.Wander, BehaviourId.Flee, targetSwitched: false);
+            a.Record(0.1, 0.2, BehaviourId.Hide, BehaviourId.Flee, targetSwitched: false);
+
+            Assert.AreEqual(1, a.TargetSwitches);
+            Assert.AreEqual(2, a.FleeWanderFlickers);
+
+            var b = new DecisionStats();
+            b.Record(0.1, 0.2, BehaviourId.Chase, BehaviourId.Shoot, targetSwitched: true);
+
+            var merged = DecisionStats.Merge(new[] { a, b });
+            Assert.AreEqual(2, merged.TargetSwitches);
+            Assert.AreEqual(2, merged.FleeWanderFlickers);
         }
 
         [Test]

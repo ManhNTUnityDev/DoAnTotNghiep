@@ -10,6 +10,8 @@ namespace ChaseGame.Infrastructure
         public bool HasHumanPlayer = true;
         public BrainKind ChaserBrain = BrainKind.BehaviourTree;
         public BrainKind RunnerBrain = BrainKind.BehaviourTree;
+        public bool ChaserUseAdaptiveContext = true;
+        public bool RunnerUseAdaptiveContext = true;
     }
 
     public static class MatchSetup

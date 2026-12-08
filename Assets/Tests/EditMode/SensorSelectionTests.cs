@@ -146,6 +146,24 @@ namespace ChaseGame.Tests
         }
 
         [Test]
+        public void NearestVisible_WithoutStickiness_SwitchesImmediatelyToSlightlyCloserTarget()
+        {
+            var from = Vector3.zero;
+            var current = NewAt(new Vector3(5.0f, 0f, 0f));
+            var slightlyCloser = NewAt(new Vector3(4.6f, 0f, 0f));
+            var cands = new List<Sensor.Candidate>
+            {
+                new Sensor.Candidate(current, current.position),
+                new Sensor.Candidate(slightlyCloser, slightlyCloser.position),
+            };
+
+            var picked = Sensor.NearestVisible(
+                from, cands, radius: 10f, hasLineOfSight: (_, __) => true,
+                currentSelection: current, useStickiness: false);
+            Assert.AreSame(slightlyCloser, picked, "Static BT mode must compare pure Euclidean distance without stickiness");
+        }
+
+        [Test]
         public void IsTopHighEnoughToBlockSight_IgnoresWaistHighFences_BlocksTallWalls()
         {
             Assert.IsFalse(Sensor.IsTopHighEnoughToBlockSight(colliderTopY: 1.09f, fromEyeY: 0.6f, toEyeY: 0.6f));

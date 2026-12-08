@@ -56,24 +56,31 @@ namespace ChaseGame.AI.Actions
             }
         }
 
+        private static bool UseAdaptive(Blackboard bb) => bb.Config == null || bb.Config.UseAdaptiveContext;
+
         // Resolves the current threat position: prefers live line-of-sight threat, falling back
         // to short-term memory when a real runner just broke sight behind cover so it does not
         // immediately Wander back into the chaser's face.
         public static bool TryGetThreatPosition(Blackboard bb, out Vector3 threatPos)
         {
+            bool adaptive = UseAdaptive(bb);
             if (bb.NearestThreat != null)
             {
                 threatPos = bb.NearestThreat.position;
-                bb.LastThreatPosition = threatPos;
-                if (bb.Now > 0f)
+                if (adaptive)
                 {
-                    bb.LastThreatSeenAt = bb.Now;
+                    bb.LastThreatPosition = threatPos;
+                    if (bb.Now > 0f)
+                    {
+                        bb.LastThreatSeenAt = bb.Now;
+                    }
                 }
                 return true;
             }
 
             float memory = bb.Config != null ? bb.Config.ThreatMemorySeconds : DefaultThreatMemorySeconds;
-            if (!bb.IsClone &&
+            if (adaptive &&
+                !bb.IsClone &&
                 memory > 0f &&
                 bb.Now > 0f &&
                 bb.LastThreatSeenAt > 0f &&
@@ -104,7 +111,8 @@ namespace ChaseGame.AI.Actions
             }
 
             float baseRadius = bb.Config != null ? bb.Config.ThreatRadius : 9f;
-            float threshold = bb.IsFleeing ? baseRadius * FleeExitMultiplier : baseRadius;
+            bool adaptive = UseAdaptive(bb);
+            float threshold = (adaptive && bb.IsFleeing) ? baseRadius * FleeExitMultiplier : baseRadius;
 
             Vector3 a = bb.Self.transform.position;
             bool near = AIActions.PlanarDistance(a, threatPos) <= threshold;
@@ -146,7 +154,7 @@ namespace ChaseGame.AI.Actions
             }
 
             float fleeDist = bb.Config != null ? bb.Config.WanderRadius : 6f;
-            Vector3 flee = PickBestFleePoint(selfPos, threatPos, dir, fleeDist);
+            Vector3 flee = PickBestFleePoint(selfPos, threatPos, dir, fleeDist, UseAdaptive(bb));
 
             bb.Self.MoveTo(flee);
             return NodeStatus.Running;
@@ -175,8 +183,16 @@ namespace ChaseGame.AI.Actions
             return total <= maxAllowed;
         }
 
-        public static Vector3 PickBestFleePoint(Vector3 selfPos, Vector3 threatPos, Vector3 awayDir, float fleeDist)
+        public static Vector3 PickBestFleePoint(Vector3 selfPos, Vector3 threatPos, Vector3 awayDir, float fleeDist, bool useMultiAngle = true)
         {
+            if (!useMultiAngle)
+            {
+                Vector3 direct = selfPos + awayDir * fleeDist;
+                return NavMesh.SamplePosition(direct, out var directHit, 2.5f, NavMesh.AllAreas)
+                    ? directHit.position
+                    : direct;
+            }
+
             Vector3 bestPoint = selfPos + awayDir * fleeDist;
             float bestScore = float.NegativeInfinity;
             bool foundOnNavMesh = false;

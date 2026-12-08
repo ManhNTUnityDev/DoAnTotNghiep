@@ -103,6 +103,32 @@ namespace ChaseGame.Tests
         }
 
         [Test]
+        public void ThreatNear_WhenStaticMode_DisablesHysteresisAndDropsImmediatelyOutsideBaseRadius()
+        {
+            var staticConfig = config.WithAdaptiveContext(false);
+            try
+            {
+                var (ch, spy, abilities, brain) = MakeRunner();
+                brain.Blackboard.Config = staticConfig;
+                var threat = new GameObject("Chaser");
+                spawned.Add(threat);
+
+                float baseRadius = staticConfig.ThreatRadius;
+                threat.transform.position = new Vector3(baseRadius - 0.2f, 0f, 0f);
+                brain.Blackboard.NearestThreat = threat.transform;
+                Assert.IsTrue(RunnerAIBrain.ThreatNear(brain.Blackboard));
+
+                // Just outside baseRadius must drop immediately when adaptive context is disabled.
+                threat.transform.position = new Vector3(baseRadius + 0.5f, 0f, 0f);
+                Assert.IsFalse(RunnerAIBrain.ThreatNear(brain.Blackboard));
+            }
+            finally
+            {
+                Object.DestroyImmediate(staticConfig);
+            }
+        }
+
+        [Test]
         public void CloneRunner_WhenThreatNear_FleesWithoutUsingSkillsAndDivergesDirection()
         {
             var (ch, spy, abilities, brain) = MakeRunner();

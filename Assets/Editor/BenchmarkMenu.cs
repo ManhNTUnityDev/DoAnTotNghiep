@@ -20,6 +20,12 @@ namespace ChaseGame.EditorTools
         [MenuItem("ChaseGame/Benchmark/Run Quick (4x3 @3x)", false, 101)]
         public static void RunQuick() => Launch(SimulationPlan.Quick());
 
+        [MenuItem("ChaseGame/Benchmark/Run Ablation Full (4x30 @3x)", false, 110)]
+        public static void RunAblationFull() => Launch(SimulationPlan.AblationFull());
+
+        [MenuItem("ChaseGame/Benchmark/Run Ablation Quick (4x3 @3x)", false, 111)]
+        public static void RunAblationQuick() => Launch(SimulationPlan.AblationQuick());
+
         [MenuItem("ChaseGame/Benchmark/Speed Check 1x (bt_bt x10)", false, 120)]
         public static void SpeedCheck1X() => Launch(SimulationPlan.SpeedCheck(1f));
 

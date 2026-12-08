@@ -35,7 +35,8 @@ namespace ChaseGame.Simulation
             "first_capture_s,last_capture_s,match_duration_s," +
             "chaser_mean_decide_ms,chaser_max_decide_ms,chaser_mean_sense_ms," +
             "runner_mean_decide_ms,runner_max_decide_ms,runner_mean_sense_ms," +
-            "chaser_changes_per_min,runner_changes_per_min,time_scale";
+            "chaser_changes_per_min,runner_changes_per_min," +
+            "chaser_target_switches_per_min,runner_flee_flickers_per_min,time_scale";
 
         public static string Format(MatchResultRow row)
         {
@@ -59,6 +60,8 @@ namespace ChaseGame.Simulation
             sb.Append(Num(row.RunnerStats.MeanSenseMs)).Append(',');
             sb.Append(Num(PerMinute(row.ChaserStats.BehaviourChanges, row.MatchDurationSeconds))).Append(',');
             sb.Append(Num(PerMinute(row.RunnerStats.BehaviourChanges, row.MatchDurationSeconds))).Append(',');
+            sb.Append(Num(PerMinute(row.ChaserStats.TargetSwitches, row.MatchDurationSeconds))).Append(',');
+            sb.Append(Num(PerMinute(row.RunnerStats.FleeWanderFlickers, row.MatchDurationSeconds))).Append(',');
             sb.Append(Num((double)row.TimeScale));
             return sb.ToString();
         }
