@@ -68,5 +68,48 @@ namespace ChaseGame.Tests
             Assert.IsFalse(SpawnManager.IsPlayerSlot(Team.Runner, 1, Team.Runner, options));
             Assert.IsFalse(SpawnManager.IsPlayerSlot(Team.Chaser, 0, Team.Runner, options));
         }
+
+        [Test]
+        public void CreateForPlay_MapsDifficultyToExpectedAIArchitecture()
+        {
+            var easy = MatchSetupOptions.CreateForPlay(Team.Chaser, 2, BotDifficulty.Easy);
+            Assert.AreEqual(Team.Chaser, easy.PreferredPlayerTeam);
+            Assert.AreEqual(2, easy.TeamSize);
+            Assert.AreEqual(BrainKind.Fsm, easy.ChaserBrain);
+            Assert.AreEqual(BrainKind.Fsm, easy.RunnerBrain);
+            Assert.IsFalse(easy.ChaserUseAdaptiveContext);
+            Assert.Less(easy.VisionScale, 1f);
+
+            var medium = MatchSetupOptions.CreateForPlay(Team.Runner, 3, BotDifficulty.Medium);
+            Assert.AreEqual(Team.Runner, medium.PreferredPlayerTeam);
+            Assert.AreEqual(3, medium.TeamSize);
+            Assert.AreEqual(BrainKind.BehaviourTree, medium.ChaserBrain);
+            Assert.IsFalse(medium.ChaserUseAdaptiveContext);
+            Assert.IsFalse(medium.RunnerUseAdaptiveContext);
+
+            var hard = MatchSetupOptions.CreateForPlay(Team.Chaser, 4, BotDifficulty.Hard);
+            Assert.AreEqual(BrainKind.BehaviourTree, hard.ChaserBrain);
+            Assert.IsTrue(hard.ChaserUseAdaptiveContext);
+            Assert.IsTrue(hard.RunnerUseAdaptiveContext);
+        }
+
+        [Test]
+        public void ResolvePlayerTeam_RespectsPreferredTeamOrFallsBackToRoll()
+        {
+            var chosen = new MatchSetupOptions { PreferredPlayerTeam = Team.Runner };
+            Assert.AreEqual(Team.Runner, SpawnManager.ResolvePlayerTeam(chosen, 0.0f));
+
+            var random = new MatchSetupOptions { PreferredPlayerTeam = null };
+            Assert.AreEqual(Team.Chaser, SpawnManager.ResolvePlayerTeam(random, 0.1f));
+            Assert.AreEqual(Team.Runner, SpawnManager.ResolvePlayerTeam(random, 0.9f));
+        }
+
+        [Test]
+        public void ResolveSpawnCount_ClampsToAvailableSpawnPoints()
+        {
+            Assert.AreEqual(4, SpawnManager.ResolveSpawnCount(4, new MatchSetupOptions { TeamSize = 0 }));
+            Assert.AreEqual(2, SpawnManager.ResolveSpawnCount(4, new MatchSetupOptions { TeamSize = 2 }));
+            Assert.AreEqual(4, SpawnManager.ResolveSpawnCount(4, new MatchSetupOptions { TeamSize = 10 }));
+        }
     }
 }

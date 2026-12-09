@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.InputSystem;
@@ -35,7 +36,7 @@ namespace ChaseGame.Match
         [Tooltip("Optional Image with Image Type = Filled (Radial 360) to display cooldown progress (1 -> 0).")]
         [SerializeField] private Image cooldownFillImage;
         [Tooltip("Optional Text to display remaining cooldown seconds (e.g. '4.2').")]
-        [SerializeField] private Text cooldownText;
+        [SerializeField] private TMP_Text cooldownText;
         [Tooltip("Optional highlight object enabled while a duration buff (like SpeedBoost) is active.")]
         [SerializeField] private GameObject activeBuffIndicator;
 

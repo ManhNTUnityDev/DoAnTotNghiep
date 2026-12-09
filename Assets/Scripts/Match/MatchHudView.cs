@@ -1,4 +1,5 @@
 using System;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using DG.Tweening;
@@ -13,9 +14,9 @@ namespace ChaseGame.Match
         public const string ReadyLabel = "READY!";
 
         [Header("Match Status")]
-        [SerializeField] private Text clockText;
-        [SerializeField] private Text runnersText;
-        [SerializeField] private Text roleText;
+        [SerializeField] private TMP_Text clockText;
+        [SerializeField] private TMP_Text runnersText;
+        [SerializeField] private TMP_Text roleText;
         [SerializeField] private Color chaserRoleColor = new Color(0.95f, 0.35f, 0.25f);
         [SerializeField] private Color runnerRoleColor = new Color(0.25f, 0.75f, 0.95f);
         [SerializeField] private GameObject spectatingBanner; // "Bạn đã bị bắt — đang xem đồng đội…"
@@ -24,10 +25,10 @@ namespace ChaseGame.Match
         [Tooltip("Banner shown at the top-center during the initial head-start phase (10s).")]
         [SerializeField] private GameObject headStartBanner;
         [SerializeField] private Image headStartBannerBg;
-        [SerializeField] private Text headStartTitleText;
-        [SerializeField] private Text headStartTimerText;
+        [SerializeField] private TMP_Text headStartTitleText;
+        [SerializeField] private TMP_Text headStartTimerText;
         [Tooltip("Large text in the center of the screen for the final '3 - 2 - 1 - READY!' countdown (shown to both roles).")]
-        [SerializeField] private Text centerCountdownText;
+        [SerializeField] private TMP_Text centerCountdownText;
         [SerializeField] private Color count3Color = new Color(1f, 0.84f, 0.25f);
         [SerializeField] private Color count2Color = new Color(1f, 0.54f, 0.2f);
         [SerializeField] private Color count1Color = new Color(1f, 0.32f, 0.32f);
@@ -37,8 +38,8 @@ namespace ChaseGame.Match
         [Tooltip("Large centered card shown before the head-start telling the player which side they are on.")]
         [SerializeField] private GameObject roleRevealPanel;
         [SerializeField] private Image roleRevealBg;
-        [SerializeField] private Text roleRevealTitleText;
-        [SerializeField] private Text roleRevealSubtitleText;
+        [SerializeField] private TMP_Text roleRevealTitleText;
+        [SerializeField] private TMP_Text roleRevealSubtitleText;
 
         [Header("Role Action Panels")]
         [Tooltip("Optional parent panel for Chaser controls (Shoot button, crosshair). Enabled only when Player is Chaser.")]
@@ -196,7 +197,7 @@ namespace ChaseGame.Match
         public void Render(float timeRemaining, int freeRunners, int totalRunners)
         {
             if (clockText != null) clockText.text = MatchClock.Format(timeRemaining);
-            if (runnersText != null) runnersText.text = "Tự do: " + freeRunners + "/" + totalRunners;
+            if (runnersText != null) runnersText.text = freeRunners.ToString();
         }
 
         public void RenderHeadStart(bool active, float remainingSeconds, Team playerTeam)

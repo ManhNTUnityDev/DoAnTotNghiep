@@ -1,41 +1,102 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
-using ChaseGame.Infrastructure;
+using DG.Tweening;
 #if UNITY_EDITOR
 using UnityEditor;
 #endif
 
 namespace ChaseGame.Menu
 {
-    // Main menu: Chơi (load Game) / Hướng dẫn (toggle the rules panel) / Thoát (quit the app).
-    // Built and wired by Tools/ChaseGame/Setup Main Menu & Role Reveal UI.
+    /// <summary>
+    /// Home / Lobby screen controller in Menu.unity.
+    /// Routes between Home, SettingsPanelView, and MatchSetupView.
+    /// </summary>
     public sealed class MainMenuView : MonoBehaviour
     {
+        [Header("Home Panel")]
+        [SerializeField] private GameObject homePanel;
+        [SerializeField] private RectTransform logoTransform;
         [SerializeField] private Button playButton;
-        [SerializeField] private Button guideButton;
+        [SerializeField] private Button settingsButton;
         [SerializeField] private Button quitButton;
-        [SerializeField] private GameObject guidePanel;
-        [SerializeField] private Button guideCloseButton;
+
+        [Header("Sub-Panels")]
+        [SerializeField] private MatchSetupView matchSetupView;
+        [SerializeField] private SettingsPanelView settingsPanel;
 
         private void Awake()
         {
-            if (playButton != null) playButton.onClick.AddListener(Play);
-            if (guideButton != null) guideButton.onClick.AddListener(() => SetGuideVisible(true));
-            if (guideCloseButton != null) guideCloseButton.onClick.AddListener(() => SetGuideVisible(false));
+            if (playButton != null) playButton.onClick.AddListener(OpenMatchSetup);
+            if (settingsButton != null) settingsButton.onClick.AddListener(OpenSettings);
             if (quitButton != null) quitButton.onClick.AddListener(Quit);
-            SetGuideVisible(false);
+
+            if (matchSetupView != null)
+            {
+                matchSetupView.BackClicked += ShowHome;
+                matchSetupView.Close();
+            }
+
+            if (settingsPanel != null)
+            {
+                settingsPanel.Closed += ShowHome;
+                settingsPanel.gameObject.SetActive(false);
+            }
+
+            ShowHome();
         }
 
-        public void SetGuideVisible(bool visible)
+        private void Start()
         {
-            if (guidePanel != null) guidePanel.SetActive(visible);
+            Time.timeScale = 1f;
+            StartIdleAnimations();
         }
 
-        private static void Play()
+        private void OnDestroy()
         {
-            Time.timeScale = 1f; // defensive: never start a match frozen
-            SceneManager.LoadScene(SceneNames.Game);
+            if (logoTransform != null) logoTransform.DOKill();
+            if (playButton != null) playButton.transform.DOKill();
+        }
+
+        private void StartIdleAnimations()
+        {
+            if (logoTransform != null)
+            {
+                logoTransform.localScale = Vector3.one;
+                logoTransform
+                    .DOScale(1.04f, 1.1f)
+                    .SetEase(Ease.InOutSine)
+                    .SetLoops(-1, LoopType.Yoyo)
+                    .SetUpdate(true);
+            }
+
+            if (playButton != null)
+            {
+                playButton.transform.localScale = Vector3.one;
+                playButton.transform
+                    .DOScale(1.04f, 0.85f)
+                    .SetEase(Ease.InOutSine)
+                    .SetLoops(-1, LoopType.Yoyo)
+                    .SetUpdate(true);
+            }
+        }
+
+        public void ShowHome()
+        {
+            if (homePanel != null) homePanel.SetActive(true);
+            if (matchSetupView != null) matchSetupView.Close();
+            if (settingsPanel != null) settingsPanel.gameObject.SetActive(false);
+        }
+
+        public void OpenMatchSetup()
+        {
+            if (homePanel != null) homePanel.SetActive(false);
+            if (settingsPanel != null) settingsPanel.gameObject.SetActive(false);
+            if (matchSetupView != null) matchSetupView.Open();
+        }
+
+        public void OpenSettings()
+        {
+            if (settingsPanel != null) settingsPanel.Open();
         }
 
         private static void Quit()

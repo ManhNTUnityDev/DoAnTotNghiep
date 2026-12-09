@@ -44,9 +44,21 @@ namespace ChaseGame.Infrastructure
         public static bool IsPlayerSlot(Team team, int index, Team playerTeam, MatchSetupOptions options)
             => options.HasHumanPlayer && team == playerTeam && index == 0;
 
+        public static Team ResolvePlayerTeam(MatchSetupOptions options, float roll)
+            => options != null && options.PreferredPlayerTeam.HasValue
+                ? options.PreferredPlayerTeam.Value
+                : PickPlayerTeam(roll);
+
+        public static int ResolveSpawnCount(int availableSpawnPoints, MatchSetupOptions options)
+        {
+            if (availableSpawnPoints <= 0) return 0;
+            if (options == null || options.TeamSize <= 0) return availableSpawnPoints;
+            return Mathf.Clamp(options.TeamSize, 1, availableSpawnPoints);
+        }
+
         public void Start()
         {
-            Team playerTeam = PickPlayerTeam(Random.value);
+            Team playerTeam = ResolvePlayerTeam(MatchSetup.Effective, Random.value);
 
             SpawnTeam(Team.Chaser, settings.chaserPrefab, settings.chaserSpawnPoints, playerTeam);
             SpawnTeam(Team.Runner, settings.runnerPrefab, settings.runnerSpawnPoints, playerTeam);
@@ -84,11 +96,16 @@ namespace ChaseGame.Infrastructure
                 return;
             }
 
+            var options = MatchSetup.Effective;
             AIConfig teamConfig = settings.aiConfig != null
-                ? settings.aiConfig.WithAdaptiveContext(ResolveAdaptiveContext(team, MatchSetup.Effective))
+                ? settings.aiConfig.WithOverrides(
+                    ResolveAdaptiveContext(team, options),
+                    options.VisionScale,
+                    options.TickRateScale)
                 : null;
 
-            for (int i = 0; i < points.Length; i++)
+            int spawnCount = ResolveSpawnCount(points.Length, options);
+            for (int i = 0; i < spawnCount; i++)
             {
                 var point = points[i];
                 if (point == null)

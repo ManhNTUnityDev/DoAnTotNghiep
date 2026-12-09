@@ -44,13 +44,23 @@ namespace ChaseGame.AI
         /// </summary>
         public AIConfig WithAdaptiveContext(bool enabled)
         {
-            if (useAdaptiveContext == enabled)
+            return WithOverrides(enabled, 1f, 1f);
+        }
+
+        public AIConfig WithOverrides(bool adaptiveEnabled, float visionScale, float tickRateScale)
+        {
+            bool sameAdaptive = useAdaptiveContext == adaptiveEnabled;
+            bool sameVision = Mathf.Approximately(visionScale, 1f);
+            bool sameTick = Mathf.Approximately(tickRateScale, 1f);
+            if (sameAdaptive && sameVision && sameTick)
             {
                 return this;
             }
 
             var copy = Instantiate(this);
-            copy.useAdaptiveContext = enabled;
+            copy.useAdaptiveContext = adaptiveEnabled;
+            copy.visionRadius = Mathf.Max(2f, visionRadius * visionScale);
+            copy.tickRateHz = Mathf.Max(1f, tickRateHz * tickRateScale);
             return copy;
         }
     }
