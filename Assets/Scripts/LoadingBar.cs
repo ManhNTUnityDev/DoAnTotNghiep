@@ -99,6 +99,7 @@ public class LoadingBar : MonoBehaviour
     private void ShowStartPrompt()
     {
         readyToStart = true;
+        AudioManager.StartMusic();
 
         if (loadingBarRoot != null)
         {

@@ -1107,6 +1107,7 @@ namespace ChaseGame.Editor
             var cam = camGo.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = bgColor;
+            camGo.AddComponent<AudioListener>();
 
             var esGo = new GameObject("EventSystem");
             esGo.AddComponent<EventSystem>();
