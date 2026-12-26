@@ -57,6 +57,94 @@ namespace ChaseGame.Editor
             Debug.Log("[ReportScreenshotCapture] Captured all 8 screenshots to " + Path.GetFullPath(OutputDir));
         }
 
+        [MenuItem("Tools/ChaseGame/Capture Full Map (No NavMesh)")]
+        public static void CaptureFullMap()
+        {
+            if (EditorApplication.isPlaying)
+            {
+                Debug.LogError("[ReportScreenshotCapture] Exit Play mode first.");
+                return;
+            }
+
+            string prevScenePath = EditorSceneManager.GetActiveScene().path;
+            string outPath = "docs/screenshots/full_map_no_navmesh.png";
+            Directory.CreateDirectory(Path.GetDirectoryName(outPath));
+
+            try
+            {
+                EditorSceneManager.OpenScene("Assets/Scenes/Game.unity", OpenSceneMode.Single);
+
+                // Compute arena center from Map_Final-6 fence bounds (-31.05..29.21, -25.24..25.36)
+                Vector3 center = new Vector3(-0.92f, 0f, 0.06f);
+
+                // Temporarily hide all UI canvases so only the clean 3D map is rendered
+                var canvases = Object.FindObjectsByType<Canvas>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                var disabledCanvases = new List<Canvas>();
+                foreach (var c in canvases)
+                {
+                    if (c.enabled)
+                    {
+                        c.enabled = false;
+                        disabledCanvases.Add(c);
+                    }
+                }
+
+                var tempCamGo = new GameObject("__TempFullMapCam");
+                var cam = tempCamGo.AddComponent<Camera>();
+                cam.clearFlags = CameraClearFlags.Skybox;
+                cam.nearClipPlane = 0.3f;
+                cam.farClipPlane = 300f;
+                cam.fieldOfView = 45f;
+                cam.cullingMask = -1;
+
+                // Elevated angled overview matching the arena layout (barn at bottom, exit at top, windmill right)
+                cam.transform.position = center + new Vector3(0f, 48f, -34f);
+                cam.transform.LookAt(center + new Vector3(0f, 0f, 1.5f));
+
+                int w = 2560;
+                int h = 1440;
+                var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
+                rt.antiAliasing = 1;
+                rt.Create();
+
+                try
+                {
+                    cam.targetTexture = rt;
+                    cam.Render();
+
+                    var prevActive = RenderTexture.active;
+                    RenderTexture.active = rt;
+                    var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+                    tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                    tex.Apply();
+                    RenderTexture.active = prevActive;
+
+                    File.WriteAllBytes(outPath, tex.EncodeToPNG());
+                    Object.DestroyImmediate(tex);
+                    Debug.Log("[ReportScreenshotCapture] Captured full map to " + Path.GetFullPath(outPath));
+                }
+                finally
+                {
+                    cam.targetTexture = null;
+                    rt.Release();
+                    Object.DestroyImmediate(rt);
+                    Object.DestroyImmediate(tempCamGo);
+
+                    foreach (var c in disabledCanvases)
+                    {
+                        if (c != null) c.enabled = true;
+                    }
+                }
+            }
+            finally
+            {
+                if (!string.IsNullOrEmpty(prevScenePath) && File.Exists(prevScenePath))
+                {
+                    EditorSceneManager.OpenScene(prevScenePath, OpenSceneMode.Single);
+                }
+            }
+        }
+
         private static void CaptureLoadingScene()
         {
             EditorSceneManager.OpenScene("Assets/Scenes/Loading.unity", OpenSceneMode.Single);
